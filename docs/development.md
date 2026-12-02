@@ -10,7 +10,7 @@
 | Qualified for promotion | Reviewer accepts the bounded scope; material findings resolved; target compatibility assessed; native acceptance completed if required. |
 | Promoted | Linked destination PR merged and destination validation recorded. |
 
-Use GitHub issues for work ownership and dependencies. Keep one authoritative work record for substantive work; link from the issue or PR. An experiment, passing CI or merged incubation PR alone does not confer engineering approval.
+Use GitHub issues for work ownership and dependencies. Do not commence a proposed item until the owner explicitly assigns or authorises it. Keep one authoritative work record for substantive work; link from the issue or PR. An experiment, passing CI or merged incubation PR alone does not confer engineering approval.
 
 ## Layout and boundaries
 
@@ -43,7 +43,7 @@ For probabilistic calculations record estimator definition, random generator/see
 | Word/QGIS template | Inspect editable assets in the target application; check fields, styles, units, layout, portability and reuse. |
 | Documentation | Links, paths, commands, statements and worked examples checked against current behaviour. |
 
-Run the commands in the root README for the applicable portable Python checks. CI uses Windows, Python 3.11 on PRs and 3.11/3.14 on main and manual runs. Native or licensed application checks must be performed separately; record version, effective inputs, commands, outputs, and any unavailable cases. No native application is required for the initial example.
+Run the commands in the root README for the applicable portable Python checks. CI uses Windows, Python 3.11 on PRs and 3.11/3.14 on main and manual runs. Native or licensed application checks must be performed separately; record version, effective inputs, commands, outputs, and any unavailable cases. No native application is required for the framework-only package import smoke test.
 
 Use a performance comparison only where runtime matters; specify workload, hardware/software, elapsed-time boundary and correctness checks. Prefer targeted repeatable tests rather than elaborate performance infrastructure.
 

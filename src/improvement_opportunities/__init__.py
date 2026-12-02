@@ -1,1 +1,1 @@
-"""Experimental engineering tools; qualification is required before production use."""
+"""Workspace for future engineering improvements; no calculation APIs yet."""

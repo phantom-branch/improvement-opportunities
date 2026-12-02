@@ -9,7 +9,7 @@ Development workspace for reusable engineering and hydrology tools, model review
 - [AGENTS.md](AGENTS.md): mandatory instructions for agents and contributors.
 - [Improvement backlog](docs/backlog.md): proposed work, priorities and acceptance outcomes.
 - [Development and promotion guide](docs/development.md): workflow, architecture, testing and transfer to maintained tools.
-- [Model review prompts](prompts/README.md): read-only RORB, TUFLOW, rainfall and regional method reviews.
+- [Prompt development](prompts/README.md): conventions and a blank template for future model and calculation review prompts.
 - [Work item record](templates/work-item.md): scope, methodology, validation and handoff template.
 - [Reference fixture guidance](tests/fixtures/README.md): independently derived expected values and data provenance.
 - [Template development](templates/README.md): QGIS, Word and other office assets.
@@ -25,7 +25,7 @@ Use Python 3.14 for development where available; retain Python 3.11-compatible s
     python -m pytest
     python -m build
 
-The starter includes a small, independently checkable rainfall-volume example to demonstrate the calculation and test standard. It is not a runoff or design flood model.
+The package is intentionally empty apart from its import boundary. A smoke test verifies that the Python package can be imported. No engineering calculation, model review prompt or office template asset has been implemented. New work starts only on explicit assignment.
 
 ## Working with project data
 

@@ -6,7 +6,7 @@ These instructions apply throughout this repository. Read the nearest README, re
 
 - Incubate reusable engineering calculations, model diagnostics, report/GIS templates and office workflow tools before promotion to ryan-tools or another suitable maintained repository.
 - Check existing tools in ryan-tools, PyRORB, PyTUFLOW and other relevant maintained packages before duplicating functionality. Verify their actual APIs and licences.
-- Work within the assigned scope. Prefer a small usable improvement over a speculative framework. Keep experiments clearly distinguished from qualified tools.
+- Work within the assigned scope. Backlog entries are proposals only: do not implement an opportunity until explicitly assigned. Prefer a small usable improvement over a speculative framework. Keep experiments clearly distinguished from qualified tools.
 - Record unresolved engineering decisions. Do not invent missing model inputs, regional coefficients, criteria, source references or test evidence.
 
 ## Engineering correctness and auditability
@@ -16,7 +16,7 @@ These instructions apply throughout this repository. Read the nearest README, re
 - Make engineering-significant inputs, effective parameters, coefficients, intermediate results, warnings and final outputs accessible. Use a documented result structure or calculation record when appropriate; do not log every internal operation or create a universal audit framework without need.
 - Validate units, finite values, physical ranges and applicability. Reject invalid or unsupported inputs. Warn explicitly about justified extrapolation or uncertainty; never silently fill missing inputs, clip results or substitute methods.
 - Demonstrate physical consistency and independent numerical correctness. Document tolerances using engineering relevance, source precision and numerical behaviour.
-- For model reviews, distinguish an intended input, a reference in a control file, a resolved existing file, and evidence that the relevant simulation actually loaded and used it. Missing proof is unverified, not a pass.
+- For future model reviews, apply the [review evidence standard](docs/review-evidence.md). Distinguish expected, declared, active, resolved, loaded and applied inputs. Missing proof is unverified, not a pass.
 
 ## Implementation
 
