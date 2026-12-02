@@ -1,6 +1,6 @@
 # Prompt development
 
-This directory is reserved for future versioned AI engineering review prompts. No domain-specific review prompts have been implemented. Develop them only when explicitly assigned.
+This directory is for versioned AI engineering review prompts developed only when explicitly assigned. Give each review a unique descriptive filename or its own folder when supporting assets justify one. Keep its usage and validation evidence with that prompt; do not update this shared README for each addition.
 
 Use the [blank review prompt template](../templates/review-prompt.md), the [review evidence standard](../docs/review-evidence.md) and the root [agent instructions](../AGENTS.md).
 

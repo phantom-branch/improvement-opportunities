@@ -15,18 +15,14 @@ concurrency:
 
 jobs:
   portable:
-    name: Python ${{ matrix.python-version }} (Windows)
+    name: Python 3.11 (Windows)
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11","3.14"]') }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: '3.11'
       - name: Install development tools
         run: python -m pip install -e ".[dev]"
       - name: Ruff format

@@ -1,6 +1,6 @@
 # Office templates and work records
 
-Use [the work item record](work-item.md) for substantive improvement tasks and the [blank review prompt template](review-prompt.md) for future review procedures. The sections below record proposed asset requirements only. No actual Word or QGIS templates have been developed; keep reusable assets in clear subdirectories once explicitly assigned.
+Use [the work item record](work-item.md) for substantive improvement tasks and the [blank review prompt template](review-prompt.md) for future review procedures. The sections below record general asset requirements. Keep each assigned asset and its usage/validation notes in its own descriptive subdirectory rather than editing this shared README for each addition.
 
 ## Word reports
 

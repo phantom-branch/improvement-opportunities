@@ -1,6 +1,6 @@
 # Improvement backlog
 
-Proposed opportunities. Priorities are an initial suggestion, not assigned work. Do not start an item without explicit owner authorisation. Once assigned, check existing capabilities and create a scoped issue with acceptance criteria. Prefer tasks arising from real project delivery.
+Proposed opportunities. Priorities are an initial suggestion, not assigned work. Do not start an item without explicit owner authorisation. Once assigned, check existing capabilities and create a scoped issue with acceptance criteria. Prefer tasks arising from real project delivery. This is a planning reference, not a live status register. Use the assigned GitHub issue and linked PR/work record to track progress. Do not edit this shared table for ordinary work-item progress; coordinate backlog changes separately.
 
 | Priority | Opportunity | Initial deliverable and acceptance outcome |
 | --- | --- | --- |

@@ -9,6 +9,7 @@ Development workspace for reusable engineering and hydrology tools, model review
 - [AGENTS.md](AGENTS.md): mandatory instructions for agents and contributors.
 - [Improvement backlog](docs/backlog.md): proposed work, priorities and acceptance outcomes.
 - [Development and promotion guide](docs/development.md): workflow, architecture, testing and transfer to maintained tools.
+- [Parallel development guide](docs/parallel-development.md): task ownership, isolated work and stacked PRs.
 - [Prompt development](prompts/README.md): conventions and a blank template for future model and calculation review prompts.
 - [Work item record](templates/work-item.md): scope, methodology, validation and handoff template.
 - [Reference fixture guidance](tests/fixtures/README.md): independently derived expected values and data provenance.
@@ -16,7 +17,7 @@ Development workspace for reusable engineering and hydrology tools, model review
 
 ## Python development
 
-Use Python 3.14 for development where available; retain Python 3.11-compatible syntax. The intended support range is 3.11–3.14. From the repository root:
+Target Python 3.11–3.15, using 3.11-compatible syntax and APIs. Develop with Python 3.15 or another supported local version. Hosted CI runs only Python 3.11; newer-version compatibility is a target, not a claim of completed testing. From the repository root:
 
     python -m pip install -e ".[dev]"
     python -m ruff format --check .
@@ -25,7 +26,7 @@ Use Python 3.14 for development where available; retain Python 3.11-compatible s
     python -m pytest
     python -m build
 
-The package is intentionally empty apart from its import boundary. A smoke test verifies that the Python package can be imported. No engineering calculation, model review prompt or office template asset has been implemented. New work starts only on explicit assignment.
+New work starts only on explicit assignment. Discover active work through GitHub issues and PRs and find each tool's instructions and validation evidence alongside its own files. Keep this README stable; do not edit it to register individual improvements.
 
 ## Working with project data
 

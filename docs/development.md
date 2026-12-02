@@ -10,7 +10,7 @@
 | Qualified for promotion | Reviewer accepts the bounded scope; material findings resolved; target compatibility assessed; native acceptance completed if required. |
 | Promoted | Linked destination PR merged and destination validation recorded. |
 
-Use GitHub issues for work ownership and dependencies. Do not commence a proposed item until the owner explicitly assigns or authorises it. Keep one authoritative work record for substantive work; link from the issue or PR. An experiment, passing CI or merged incubation PR alone does not confer engineering approval.
+Use GitHub issues for work ownership and dependencies. Do not commence a proposed item until the owner explicitly assigns or authorises it. Keep one authoritative, task-specific work record for substantive work; link from the issue or PR. Apply the [parallel development guide](parallel-development.md) to avoid shared-file contention. An experiment, passing CI or merged incubation PR alone does not confer engineering approval.
 
 ## Layout and boundaries
 
@@ -43,7 +43,7 @@ For probabilistic calculations record estimator definition, random generator/see
 | Word/QGIS template | Inspect editable assets in the target application; check fields, styles, units, layout, portability and reuse. |
 | Documentation | Links, paths, commands, statements and worked examples checked against current behaviour. |
 
-Run the commands in the root README for the applicable portable Python checks. CI uses Windows, Python 3.11 on PRs and 3.11/3.14 on main and manual runs. Native or licensed application checks must be performed separately; record version, effective inputs, commands, outputs, and any unavailable cases. No native application is required for the framework-only package import smoke test.
+Run the commands in the root README for the applicable portable Python checks. CI uses Windows and Python 3.11 only for all triggers. Target Python 3.11–3.15 and perform targeted local compatibility checks where relevant and available; distinguish the compatibility target from versions actually tested. Native or licensed application checks must be performed separately; record version, effective inputs, commands, outputs, and any unavailable cases. No native application is required for the framework-only package import smoke test.
 
 Use a performance comparison only where runtime matters; specify workload, hardware/software, elapsed-time boundary and correctness checks. Prefer targeted repeatable tests rather than elaborate performance infrastructure.
 
@@ -51,7 +51,7 @@ Use a performance comparison only where runtime matters; specify workload, hardw
 
 1. Identify the appropriate destination and inspect its current AGENTS.md, development guide, package boundaries, supported Python versions, dependencies and existing alternatives.
 2. Obtain bounded engineering acceptance. Identify what remains experimental and what is explicitly supported.
-3. Prepare a destination PR carrying the relevant implementation, tests, documentation, licences/provenance and useful examples. Record the source issue, PR and exact commit; link the destination PR back here. Do not migrate unrelated experimental material.
+3. Preserve the incubation PR through an actual squash merge into the agreed incubation base. Prepare a destination PR carrying the relevant implementation, tests, documentation, licences/provenance and useful examples. Record the source issue, PR and exact commit; link the destination PR back here. Do not migrate unrelated experimental material.
 4. Run destination-specific checks and required native acceptance. If the result should be discoverable by an agent, assess whether its existing MCP catalogue should be updated; do not automatically expose every helper.
 5. Obtain owner merge approval. Record the destination merge, validation and any retained limitations; avoid maintaining two divergent production copies.
 
@@ -59,4 +59,4 @@ For non-Python assets, promote to the appropriate documentation/template reposit
 
 ## Starter decisions and limitations
 
-Python 3.11–3.14, Ruff with a 120-character line length, strict Pyright and pytest align with the destination's current conventions. This small repository intentionally uses a compact lint policy and no default scientific runtime dependencies. Add packages as real tasks require them. No publication workflow, package release or licence selection is assumed; the owner must establish redistribution terms before distributing new work.
+Python 3.11–3.15 is this workspace's compatibility target. The Python 3.11 baseline, Ruff with a 120-character line length, strict Pyright and pytest align with the destination's development conventions; check destination requirements before promotion. This small repository intentionally uses a compact lint policy and no default scientific runtime dependencies. Add packages as real tasks require them. No publication workflow, package release or licence selection is assumed; the owner must establish redistribution terms before distributing new work.

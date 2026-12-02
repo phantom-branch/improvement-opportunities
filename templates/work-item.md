@@ -3,6 +3,9 @@
 - Issue / owner:
 - Status / target destination:
 - Source branch, commit and PR:
+- Owned paths and intended shared-file changes:
+- Base PR/branch, dependencies and overlapping PRs:
+- Intended stack merge order and integration owner (if applicable):
 - Problem, expected office benefit and users:
 - Existing tools checked and reuse decision:
 - Scope / out of scope:
