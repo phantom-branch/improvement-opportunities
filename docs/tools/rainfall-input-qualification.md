@@ -1,0 +1,186 @@
+# Project rainfall input qualification (IMP-037)
+
+**Incubation only.** For a particular catchment or authorised public reference location,
+consume already acquired files from existing tools; validate the exact event, rainfall
+basis and provenance before later engineering calculations. This is not a downloader,
+rainfall-loss model, spatial processing implementation, ARF/CC calculator or PMP estimator.
+
+## Project input contract
+
+Before retrieval, establish method and edition, jurisdiction, catchment ID/boundary
+and area (km²), centroid and outlet, actual representative location when different,
+geographic CRS and coordinate transformation, requested event labels and durations,
+point vs spatial-mean vs ARF-reduced rainfall, source release and climate scenario.
+A catchment area or geometry digest must come from the delineation workflow; do not
+derive it from the IFD request. Keep a project-local immutable snapshot of raw
+response(s), provider metadata, selection/warnings, licences, and the normalized
+manifest. Never submit client coordinates, polygons, project name, paths or reports
+to a public service without explicit data governance approval. Never commit those
+items (including a manifest with coordinates) to this public repository.
+
+## Data catalogue and consumer mapping
+
+Source review: 3 December 2026. The following describes documented availability,
+not live service parity. **Automatic** means a documented existing source/tool path
+exists, subject to permissions and cache availability. The adapter directly reads
+only the verified ARR native BoM point table; other rows are handoffs from maintained
+readers or engineering inputs. Do not silently use a nearby result or zero for gaps.
+
+| Input / normalized units and identity | Automated source and existing interface | Limitations / downstream input decision |
+| --- | --- | --- |
+| Native BoM 2016 point IFD, depth mm / intensity mm/h, duration min, exact AEP %, original EY label | [BoM 2016 system](https://www.bom.gov.au/water/designRainfalls/revised-ifd/?year=2016), [export help](https://www.bom.gov.au/water/designRainfalls/revised-ifd/?content=help); ARR `AllIFDDatasets/BoM IFD Depths` via Ryan #351 `parse_ifd`. For BoM point CSV reuse `pyrorb.bom_ifd.read_bom_ifd_csv` via Ryan `nested_storm_sources.read_bom_source`. | Select native 1961–1990 nominal baseline; source period up to 2012. BoM system 29 standard durations 1–10,080 min, standard probabilities 12 EY to 0.05% AEP; ARR native table in reference has 25 durations (5–10,080 min) and 13 AEP columns only. Not full BoM event inventory. Preserve requested and sampled locations, actual GDA94 raster registration, units; sampled point datum unresolved (#369). |
+| Catchment spatial average of point IFD depth (mm), same event and climate basis | `spatial_ifd.collect_grids`, `spatial_ifd_rasters.read_reference_raster`, `spatial_ifd_catchments.catchment_weights`, `CatchmentWeights.mean_depth` | Prefer qualified native local rasters once available (#370). Exact grid registration, polygon CRS, fractional-area weighting, total area closure and full NoData coverage required. Mean point depth is not ARF-adjusted areal design rainfall. |
+| Current/default or alternative IFD | [ARR IFD guidance](https://data.arr-software.org/ifd_general), `BoMIFD` (default/frequently `RecIFD` in response), `AllIFDDatasets`, `CCAdjIFDDatasets`; PyTUFLOW `ArrApiResponse.ifd_table(year)`; saved JSON via Ryan `nested_storm_sources.read_arr_response` | ARR 2026v1 defaults 2030; jurisdiction may choose envelope, historical/native/current available as described in [changelog](https://data.arr-software.org/changelog). Specify product, exact table, period, SSP, jurisdiction and if adjustment applied; do not feed to legacy regional formula. Direct parser not qualified here. |
+| Mean annual rainfall, mm/year | BoM [AGCD rainfall averages](https://www.bom.gov.au/climate/maps/averages/rainfall/about.shtml), [metadata](https://www.bom.gov.au/climate/maps/averages/rainfall/metadata.shtml), [gridded climate dataset availability](https://www.bom.gov.au/climate/averages/climatology/gridded-data-info/gridded_datasets_summary.shtml); climate station statistics as alternate | No MAR option in documented ARR Data Hub API. 1991–2020 climatological grid, not legacy calibration MAR necessarily. Use separately approved station climatology or native grid, record averaging period, station record/coverage or polygon intersections and CRS. Station point is not catchment average; historical source/period adopted by regional method must be established. No MAR reader or geospatial algorithm added. |
+| Legacy ARR1987 design rainfall intensity (mm/h), ARI years, minutes | [BoM ARR87 archive tool](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/), [technical help](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/howtoIFDTool.shtml) | Original 13 standard durations 5 min–72 h, 7 frequencies 1–100 year ARI; nearest 0.025° node. Manual archival export/check while tool available; no verified automated endpoint or parser. Keep raw chart inputs (six master values, regional skew and short-duration factors) and polynomial coefficients where demanded by legacy equations, separately from current IFD. No interpolation or conversion of ARI to modern AEP in adapter. |
+| Initial storm/burst loss (mm), continuing loss (mm/h) | `StormLosses`, `CCAdjLosses`; `pytuflow.arr.api_client.ArrApiResponse.layer` and Ryan `rainfall_loss_workflow`, `rainfall_loss_screening`, `arr_user_climate_losses` | Capture storm versus burst definition, preburst already accounted for or not, provider/jurisdiction flags, grid/catchment aggregation and climate loss reference year; engineer decides loss method and adopted IL/CL by catchment/soil, calibration and local guidance. No assumption that regional losses are calibrated local losses. |
+| Temporal patterns | `TemporalPatterns`, `ArealTemporalPatterns`; saved point/areal TP CSVs/ZIPs via PyTUFLOW and existing screening workflow | Region IDs, pattern event ID, duration min, AEP band, timestep min, sequence increments (% or fraction), point/areal area class and all required ensemble members. Preserve original payload/ZIP and extracted files; check increments sum to 100% or 1, coverage and timestep/duration closure through existing engine. Missing areal patterns are not a point substitute. |
+| Preburst | `Preburst`, `OtherPreburst`, jurisdiction-dependent `RecPreburstTP`; existing ARR response and loss/storm workflow | Depth mm or dimensionless ratio, percentile, duration/AEP, pattern ID and source baseline. 2026v1 default uses 2030 IFD-derived preburst; do not subtract preburst twice or mix ratio/depth or baselines. Engineer selects burst vs complete storm and percentile. |
+| ARF inputs | `ARFParams` exact region and coefficients a–i, [ARR Book 2](https://arr.ga.gov.au/arr-guideline); Ryan `nested_storm_sources.arf_for_curve` delegating to `pytuflow.arr.arf.arf_factors`; historical `ARF-calcs.py` | Need catchment area km², duration min, annual probability, region and applicability, min/frequent-event policies. Dimensionless ARF, not rainfall itself. Check frequent-event rules, duration below 30 min, area/duration range, zero/unity fallback; no new equation in this PR. |
+| Climate change | `ClimateChange`, `CCAdjIFDDatasets`, `CCAdjLosses`; PyTUFLOW `climate_change_rainfall_factors(year, ssp)` and `climate_change_loss_factors(year, ssp)`; #370 published [ARR Book 1 v4.2](https://www.arr-software.org/pdfs/ARR_190514_Book1_V4.2.pdf) Ch 6 rate tables | Record baseline period, target year/time window, SSP or GWL, ΔT °C, duration-dependent rainfall multiplier, separate IL and CL multipliers (dimensionless), region/version and uncertainty separately. Engineer selects scenario/service life; do not apply absolute historical uplift to already 2030-adjusted IFD. Guideline rates (%/°C) are not provider-matched factors. |
+| Relevant regions | `RiverRegion`, TP/areal-TP region and loss/ARF identifiers in response, jurisdiction notes; [Data Hub limitations](https://data.arr-software.org/limitations) | Distinct region classifications, never use one as proxy for another. Point boundary ties and greatest-intersection/representative-point rules apply; polygon losses use fractional grid averaging; optional outlet selects jurisdiction for some layers. ARR-adjusted climate loss regions are not generic NRM regions. Official polygons or provider grid required for offline classification (#370/#369). |
+| RORB routing and PMP | ARR rainfall/loss data as above; [BoM PMP methods](https://www.bom.gov.au/water/designRainfalls/pmp/) | RORB catchment network, kc, m, calibration, spatial and temporal pattern selections and runoff routing remain engineering inputs. PMP requires approved applicable GSDM/GTSMR/GSAM method, catchment area/shape, terrain, moisture and applicable storm-region datasets; not extrapolated from rare IFD/AEP. No PMP calculation/acquisition here. |
+
+### Why ARR1987 must be separate
+
+[BoM IFD FAQ](https://www.bom.gov.au/water/designRainfalls/ifd/ifd-faq.shtml)
+compares ARR87 (~1983 data cutoff, Log-Pearson III) with BoM 2016 (2012 cutoff,
+GEV L-moments). In particular it states that Probabilistic Rational Method
+calibration used ARR87, not 2016 IFD. 50% modern AEP is not 2-year ARI; the
+modern table has approximately 39.35% at 2-year ARI frequency semantics but
+this does **not** turn a modern quantile into the historical quantile. Keep
+legacy rainfall intensity at the exact duration and ARI prescribed by the
+original method plus its MAR/reference period or other rainfall variables.
+Do not infer missing calibration values from source names. Goldfields method
+selection and equation-specific fields are owned by Issue #8; the Pilbara
+PR #5 is untouched.
+
+### Data acquisition/rights
+
+- Official [Data Hub API / attribution](https://data.arr-software.org/about)
+  documents GET point queries and POST boundary queries, exact request switches
+  (not guaranteed JSON layer keys), exports and CC BY 4.0 attribution. `All=1`
+  omits All IFD Datasets, climate-adjusted IFD datasets and baseflow. Use specific
+  requested layers; inspect actual response version/keys. Point acceptance is
+  not polygon result acceptance. Retain response warnings and companion HTML/PDF
+  because JSON may omit source unit, baseline, sampled datum or grid position.
+- BoM extent downloads are limited to 10,000 cells per request and provided
+  for project-specific use. Official FAQ cautions against local databases
+  being used as current indefinitely; record date and check at start of a
+  project/design cycle. #370 owns WA-wide acquisition, consent, coverage and
+  tile/region checks. No request splitting to bypass terms, unattended retries,
+  anti-bot bypass or bulk request. No live data calls in this adapter/tests.
+- Source data © Commonwealth of Australia 2016, Bureau of Meteorology
+  (BoM design rainfall), and © Commonwealth of Australia (Geoscience
+  Australia) (ARR data), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+  as stated by Data Hub. Preserve [BoM conditions](https://www.bom.gov.au/copyright)
+  and [disclaimer](https://www.bom.gov.au/disclaimer), [ARR terms](https://arr.ga.gov.au/terms-and-conditions)
+  and third-party notices; verify rights for each additional source. No endorsement.
+  Ryan Tools uses Sustainable Use License; call the existing API in an approved
+  environment, do not vendor its code or test-data archive. Independent implementation
+  here uses only standard library; no new dependency or licence selection.
+
+## Usage / integration
+
+1. Use Issue #7's catchment characterisation, or an approved surveyed location,
+   then identify source/region per method with strict CRS and scope declaration.
+2. Prefer offline raw source files from a qualified local dataset/export/cache.
+   Ryan `PointCache.get(point, source)` returns original checked bytes (or
+   missing), not retrieval timestamp. Preserve matching source capture receipt,
+   provider metadata and actual UTC time where available from acquisition record;
+   don't use current filesystem mtime as acquisition date. No reader for WA mosaic
+   prior to the confirmed #370 format. For approved public acquisition only,
+   reuse upstream `generate_spatial_ifd.py` / `collect_grids` (default
+   `max_new_points=0`) or PyTUFLOW's explicit fetch in the existing workflow
+   after provider consent; not this tool. No automatic fallback.
+3. Construct `Location(latitude, longitude, crs, role, geometry_sha256)`:
+   signed decimal degrees, explicit datum; catchment requires fingerprint of
+   exact geometry bytes, verified independently by caller. Record CRS transformations,
+   sampling policy, actual centroid/representative/outlet and region warnings
+   in receipt assumptions. Group receipts by actual location/role; different
+   layer locations are not silently considered equivalent.
+4. Construct `Receipt` with dataset, exact source key, data/provider versions
+   (not a local cache name), source URL, licence, location, retrieved and received
+   dates, raw SHA-256, reader/version, assumptions, native units and
+   `location_verified`. Verify fields against provider metadata and independently
+   compare coordinates; unknown sampling/datum -> false, restrict to reference.
+   Keep acquisition time and headers separately where possible. Required version
+   and maximum age are caller policy; 30 days in replay is illustrative,
+   not an ARR rule. Stale or unknown retrieval cannot pass normal use even with
+   matching bytes; explicit reference-only runs have a non-production status.
+5. Use `read_arr_bom_point` for verified shape of ARR 2026v1 native point response;
+   the direct adapter delegates exact table, coordinate and dimension checks to
+   Ryan #351. It refuses alternative versions/keys and does not retrieve data.
+   Only defined point/centroid roles, GDA94 or WGS84 conventions, explicit
+   native units and baseline. JSON itself lacks datum; don't set location_verified
+   without reviewed evidence. For BoM CSV or catchment-mean depth use approved
+   upstream readers and pass declared records through `normalize_ifd`.
+   The generic interface cannot prove caller's parsed values came from raw bytes;
+   caller must compare against source and retain reader/version/evidence.
+6. `IFDContext` holds source/version, source unit, climate basis, adjustment
+   state, spatial basis and location. Actual and required contexts must match
+   exactly. `Event(duration_min, frequency, frequency_kind)` uses explicit
+   AEP percent, legacy ARI years or EY. `IFDRow` preserves original number/unit.
+   Calculation only: D_mm = I_mm/h × (duration_min/60);
+   I_mm/h = D_mm × (60/duration_min). No interpolation, nearest event, guessed
+   units or transformations. Source table with duplicate values for one event,
+   missing event/duration, nonpositive or nonfinite rainfall fails.
+7. Before any upstream climate/ARF calculation, call
+   `check_adjustments(context, apply_climate=..., apply_arf=...)`; this rejects
+   repeat corrections and all legacy changes. It does not endorse ARF on
+   spatially averaged point depths or climate applicability; engineer must
+   review chosen algorithm. Regenerate receipt/context for the *new* output
+   with its correct joint source and climate/ARF state; retain parents.
+8. `verify_receipts` accepts a list of (Receipt, raw Path) for a single location
+   and exact required dataset mapping to (source_key, data_version,
+   provider_version, units). It checks receipt availability, freshness,
+   hashes, units/versions and duplicates (select one deliberate snapshot,
+   never merge retries). Composite native unit field may be e.g. `IL:mm;CL:mm/h`.
+   This is a metadata/raw integrity gate only: existing PyTUFLOW/BoM/other
+   readers must validate actual ancillary values, completeness, range,
+   patterns and event selection before use. Do not interpret its result as
+   data acceptance. Retain all raw files and their receipts locally; for a
+   multi-file dataset use distinct named receipts per member.
+9. `IFDResult.write_manifest(path)` creates a new deterministic JSON only;
+   returns manifest SHA-256; original files untouched. Store output hash beside
+   run evidence. Rows retain original value/unit and normalized depth/intensity;
+   raw SHA and actual location, versions, date, assumptions, exact events and
+   review status follow each group. No local paths serialized. Output is not
+   anonymised; never commit a private manifest. Later methods consume exact
+   required records only after reviewing QA and adoption. See reference example
+   under [fixtures](../../tests/fixtures/rainfall-inputs/README.md).
+
+```python
+from datetime import date
+from pathlib import Path
+from improvement_opportunities.rainfall_inputs import (
+    Event,
+    IFDContext,
+    IFDRow,
+    Location,
+    Receipt,
+    normalize_ifd,
+)
+
+# Illustrative only; adapt approved upstream output, not inferred rainfall.
+loc = Location(-30.0, 120.0, "EPSG:4283", "point")
+ctx = IFDContext("BoM2016", "BoM/native", "2016", "approved-export", "mm", "1961-1990", False, "point", loc)
+
+
+# receipt: construct from actual source bytes and capture metadata, verified
+# against ctx; raw_path: existing path. Do not invent the missing metadata.
+def qualify(rows: list[IFDRow], receipt: Receipt, raw_path: Path):
+    return normalize_ifd(
+        rows,
+        receipt,
+        raw_path,
+        actual=ctx,
+        required=ctx,
+        events=(Event(60, 1, "AEP_percent"),),
+        as_of=date(2026, 12, 3),
+        max_age_days=30,
+    )
+```
+
+See [work record](../work/issue-9-rainfall-input-qualification.md) for verification,
+scope and outstanding provider gates.
