@@ -17,6 +17,7 @@ import numpy as np
 import pyproj
 import rasterio
 import shapely
+from qa_diagnostics import prepare, reference_row, snap_rows, write_diagnostics
 from rasterio.features import rasterize
 from ryan_library.functions.gdal.terrain_mosaic import compose_terrain
 from ryan_library.orchestrators.tuflow.initialiser.catchments import (
@@ -297,6 +298,8 @@ def run(config_path: Path, output: Path, fixture_routing: bool = False) -> None:
     to_world = pyproj.Transformer.from_crs(crs, "EPSG:4326", always_xy=True, allow_ballpark=False)
     outlet_hash = sha256(outlets_path)
     outlets = read_outlets(outlets_path, to_grid)
+    refs, qa_provenance, ref_limits, radii, snap_limits = prepare(config, base, crs, set(outlets), tolerance)
+    ref_results, trial_results, trial_geometries = [], [], []
     output.mkdir(parents=True, exist_ok=False)
     mosaic = compose_terrain(
         dem_paths,
@@ -413,6 +416,29 @@ def run(config_path: Path, output: Path, fixture_routing: bool = False) -> None:
             except (ValueError, RuntimeError) as exc:
                 row.update(qa_status="BLOCKED", warnings=f"EXTRACTION_FAILED: {exc}")
                 details[key] = {"input_xy": input_xy, "error": str(exc)}
+            qa_primary = polygons.get(key) if "cell_count" in details[key] else None
+            if ref_limits is not None:
+                comparison, extra = reference_row(key, point, snapped.get(key), qa_primary, refs, ref_limits)
+                ref_results.append(comparison)
+                row["warnings"] = ";".join(filter(None, [row["warnings"], *extra]))
+            if snap_limits is not None:
+                trials, geometries, extra = snap_rows(
+                    key,
+                    point,
+                    grid,
+                    directions,
+                    raw,
+                    accumulation,
+                    valid,
+                    radii,
+                    tolerance,
+                    qa_primary,
+                    details[key],
+                    snap_limits,
+                )
+                trial_results.extend(trials)
+                trial_geometries.extend(geometries)
+                row["warnings"] = ";".join(filter(None, [row["warnings"], *extra]))
             rows.append(row)
         grid_info = {
             "shape": grid.shape,
@@ -450,6 +476,7 @@ def run(config_path: Path, output: Path, fixture_routing: bool = False) -> None:
     ):
         save_layer(gpkg, layer, geom, items.items(), crs)
     write_table(output / "characteristics.csv", RECORD_FIELDS, rows)
+    write_diagnostics(output, crs, refs, qa_provenance, ref_results, trial_results, trial_geometries)
     # An empty review template is intentionally not pre-approved.
     manifest = {
         "schema": "issue7-catchment-run-v1",
@@ -457,6 +484,8 @@ def run(config_path: Path, output: Path, fixture_routing: bool = False) -> None:
         "synthetic_data": fixture_routing or synthetic_data,
         "ryan_main_expected": PIN,
         "bridge_sha256": sha256(Path(__file__)),
+        "optional_qa": qa_provenance,
+        "qa_diagnostics_sha256": sha256(Path(__file__).with_name("qa_diagnostics.py")),
         "config": config,
         "config_sha256": config_hash,
         "outlet_csv_sha256": outlet_hash,
