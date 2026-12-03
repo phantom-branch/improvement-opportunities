@@ -15,11 +15,22 @@ from pathlib import Path
 from types import ModuleType
 from typing import Protocol, cast
 
-VERSION = "0.1.0-review"
+VERSION = "0.2.0-review"
 RYAN_COMMIT = "575409ad2a3f0be69ebdd052b54b8fd4aeec2480"
 RYAN_STANDALONE_BLOB = "2e88fbf91449cce41e0da98823e42a968d71e341"
 SERVICE = "https://rffe.arr-software.org/"
 AEPS = (50, 20, 10, 5, 2, 1)
+RFFE_2016_VERSION = "RFFE Model 2016 v1"
+RFFE_2016_ENCODING = "rffe_2016_v1_reciprocal_label"
+# Exact pairs observed in the service UI and its embedded results array, not a general ARI conversion.
+RFFE_2016_AEP = {2: 50, 5: 20, 10: 10, 20: 5, 50: 2, 100: 1}
+RFFE_2016_COLUMNS = {
+    "id_column": "Catchment",
+    "aep_column": "aep",
+    "flow_column": "flow",
+    "lower_column": "lower_limit",
+    "upper_column": "upper_limit",
+}
 REQUEST_FIELDS = ("Catchment", "AreaKm2", "OutletX", "OutletY", "CentroidX", "CentroidY")
 MANIFEST_FIELDS = ("catchment_id", "request_id", "status", "reason")
 GEOMETRY_FIELDS = (
@@ -199,10 +210,17 @@ def parse_events(rows: list[dict[str, str]], schema: dict[str, str]) -> list[Eve
     """Use explicit, reviewed native column mapping; never guess units, interpolate or fill."""
     events: dict[int, Event] = {}
     for row in rows:
-        aep = number(row[schema["aep_column"]])
-        if aep not in AEPS:
-            raise ValueError(f"Unsupported AEP percent: {aep}")
-        key = int(aep)
+        label = number(row[schema["aep_column"]])
+        if schema["aep_unit"] == RFFE_2016_ENCODING and schema["model_version"] == RFFE_2016_VERSION:
+            if label not in RFFE_2016_AEP:
+                raise ValueError(f"Unsupported RFFE 2016 v1 native event label: {label}")
+            key = RFFE_2016_AEP[int(label)]
+        elif schema["aep_unit"] == "percent" and "synthetic" in schema["model_version"].casefold():
+            if label not in AEPS:
+                raise ValueError(f"Unsupported AEP percent: {label}")
+            key = int(label)
+        else:
+            raise ValueError("Unqualified model or event label encoding")
         if key in events:
             raise ValueError(f"Duplicate AEP: {key}")
         flow, lo, hi = (number(row[schema[field]]) for field in ("flow_column", "lower_column", "upper_column"))
@@ -228,13 +246,25 @@ def read_schema(data: bytes) -> tuple[dict[str, str], tuple[str, ...]]:
         or schema["id_column"] != "Catchment"
         or len(set(mapped)) != 5
         or not set(mapped) <= set(headers)
-        or schema["aep_unit"] != "percent"
         or schema["flow_unit"] != "m3/s"
         or schema["confidence_level_percent"] != "90"
         or not schema["model_version"]
         or not schema["schema_evidence"]
     ):
-        raise ValueError("Unverified mapping: distinct columns, percent AEP, m3/s and 90% interval required")
+        raise ValueError("Unverified mapping: distinct columns, m3/s and 90% interval required")
+    if schema["model_version"] == RFFE_2016_VERSION:
+        if (
+            schema["aep_unit"] != RFFE_2016_ENCODING
+            or any(schema[key] != value for key, value in RFFE_2016_COLUMNS.items())
+            or set(headers) != set(RFFE_2016_COLUMNS.values())
+        ):
+            raise ValueError("RFFE 2016 v1 requires the observed native event labels and exact columns")
+    elif not (
+        "synthetic" in schema["model_version"].casefold()
+        and schema["aep_unit"] == "percent"
+        and schema["aep_column"] != "aep"
+    ):
+        raise ValueError("Unqualified response model or event label encoding")
     return schema, headers
 
 
@@ -302,8 +332,8 @@ def verify_receipt(req: Request, receipt: dict[str, str], input_sha: str, native
             raise ValueError("Missing capture evidence for submitted inputs and HTTPS transport")
         if not receipt["model_version"]:
             raise ValueError("Missing observed model version")
-        if receipt["source_kind"] != "synthetic" and "synthetic" in receipt["model_version"].casefold():
-            raise ValueError("Synthetic model marker cannot qualify a non-synthetic capture")
+        if receipt["source_kind"] != "synthetic" and receipt["model_version"] != RFFE_2016_VERSION:
+            raise ValueError("Unqualified response model for a non-synthetic capture")
 
 
 def safe_cell(value: object) -> object:
@@ -361,6 +391,10 @@ def load_ryan_replay(script: Path) -> Callable[[Request, bytes, dict[str, str]],
             if not isinstance(record, dict):
                 raise ValueError("Ryan parser returned non-record data")
             typed = cast(dict[object, object], record)
+            # Ryan's process method adds Catchment after parse; that ID is not part of the raw array.
+            expected_columns = set(schema["native_headers"].split("|")) - {schema["id_column"]}
+            if set(typed) != expected_columns:
+                raise ValueError("Raw parsed table columns disagree with the reviewed schema")
             rows.append({str(k): str(value) for k, value in typed.items()})
         return parse_events(rows, schema)
 
@@ -498,7 +532,8 @@ def run_review(handoff: Path, capture: Path, output: Path, *, ryan_script: Path 
                                 if status == "REVIEW_CANDIDATE":
                                     source = (
                                         f"{receipt['source_kind'].upper()} UNAPPROVED CANDIDATE; {receipt['service_url']}; "
-                                        f"model={receipt['model_version']}; retrieved={receipt['retrieved_utc']}; "
+                                        f"model={receipt['model_version']}; event_encoding={schema['aep_unit']}; "
+                                        f"retrieved={receipt['retrieved_utc']}; "
                                         f"Ryan={receipt['client_commit']}; raw=capture/{raw_path.name}; "
                                         f"sha256={raw_sha}; receipt=capture/capture_receipts.csv; "
                                         f"warnings={' | '.join(warnings) or 'none recorded'}"
@@ -605,10 +640,12 @@ def prepare_capture(handoff: Path, output: Path) -> int:
         SCHEMA_FIELDS,
         [
             {
-                "id_column": "Catchment",
-                "aep_unit": "percent",
+                "native_headers": "|".join(RFFE_2016_COLUMNS.values()),
+                **RFFE_2016_COLUMNS,
+                "aep_unit": RFFE_2016_ENCODING,
                 "flow_unit": "m3/s",
                 "confidence_level_percent": "90",
+                "model_version": RFFE_2016_VERSION,
             }
         ],
     )

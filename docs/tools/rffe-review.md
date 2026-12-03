@@ -1,6 +1,6 @@
 # RFFE reviewed-result interchange (IMP-015)
 
-**Offline review candidate only. No live requests; not qualified for engineering design, service automation or promotion.** See [issue #6](https://github.com/phantom-branch/improvement-opportunities/issues/6) and [qualification record](../work/issue-6-rffe-qualification.md).
+**Offline review candidate only. The package makes no live requests; not qualified for engineering design, service automation or promotion.** See [issue #6](https://github.com/phantom-branch/improvement-opportunities/issues/6) and [qualification record](../work/issue-6-rffe-qualification.md).
 
 ## What it does
 
@@ -28,7 +28,7 @@ Use the actual inspected script from the Ryan checkout at commit `575409ad2a3f0b
 python -m improvement_opportunities.rffe_review review --handoff tests/fixtures/rffe-review/handoff --capture tests/fixtures/rffe-review/capture --output local/replay_01 --ryan-script "C:/approved/ryan-tools/ryan-scripts/hydrology-python/RFFE_Only_v6_standalone.py"
 ```
 
-Replace the example path with the approved local copy. The tool verifies the exact source Git blob (standard CRLF-to-LF checkout normalization), loads it and invokes only `Catchment.parse`. No fetch or process entry point is used. Do not pass untrusted source files. Replay converts native values to the explicit mapped units and requires exact numeric equality for all mapped events; a differing native CSV or malformed source is rejected. The real script is not included or distributed. The synthetic replay is not evidence that the current web response uses these columns.
+Replace the example path with the approved local copy. The tool verifies the exact source Git blob (standard CRLF-to-LF checkout normalization), loads it and invokes only `Catchment.parse`. No fetch or process entry point is used. Do not pass untrusted source files. Replay converts native values to the explicit mapped units and requires exact numeric equality for all mapped events; a differing native CSV or malformed source is rejected. The real script is not included or distributed. The synthetic fixture columns remain invented. A separate single authorised public UI benchmark on 2026-12-03 verified the observed 2016 v1 event-label mapping below, not the automated transport or the full raw HTTP capture.
 
 ## Workflow on approved local data — pending live qualification
 
@@ -38,7 +38,7 @@ Replace the example path with the approved local copy. The tool verifies the exa
    - `rffe_request_manifest.csv` (ID, PR #5 request hash and readiness);
    - `catchments.csv` (original values, CRS and source).
    The tool verifies numeric equality across files, uniqueness and safe ID, and recomputes the PR #5 SHA-256 over sorted compact JSON containing the six fields. The geometry source must be nonblank. The Australian bounding rectangle is a typo guard; it cannot establish geographic eligibility or catchment suitability. No failed request is given a zero flow.
-3. Run `prepare` in a new local staging folder. This copies the input bytes, creates blank `capture_receipts_template.csv`, `response_schema_template.csv`, and `prepared_requests.json` listing **expected** POST fields and their canonical SHA-256. The latter is not a capture; do not fill a successful receipt by copying expected values without observing the actual request.
+3. Run `prepare` in a new local staging folder. This copies the input bytes, creates `capture_receipts_template.csv` with blank observed evidence, `response_schema_template.csv` with the observed 2016 v1 mapping and blank evidence, and `prepared_requests.json` listing **expected** POST fields and their canonical SHA-256. The latter is not a capture; do not fill a successful receipt by copying expected values without observing the actual request.
 4. Only once the owner approves the service terms, permitted batching and an HTTPS-only Ryan transport with request/response receipt preservation, execute the existing Ryan batch client (its documented options are `--input-dir` and `--output-dir`) in a separate, empty local output directory. Review actual submitted values and service echo; record actual POST fields, retrieval UTC, HTTP status, final service/model/region version, redirect/TLS evidence and raw response bytes even for unsuccessful responses. Use a safe neutral ID and no confidential catchment submission without specific permission. Capture request evidence and UI comparison outside this public repo. The pinned HTTP client cannot be used as an accepted live transport merely because an HTTPS final URL appears.
 5. Copy the completed receipt and mapping to the local capture directory, naming them `capture_receipts.csv` and `response_schema.csv`. Retain native `rffe_results.csv`, each exact `<Catchment>_rffe.txt` (and failed body if available), `all_catchment_results.csv`, `failed_catchments.csv` and other request/UI evidence from the same run. No stale mixed-run files. Record a receipt at capture time, not inferred after the fact from a CSV or filesystem timestamp.
 6. Run `review` with the original handoff, capture, new output, and approved pinned parser as above. Inspect status, warnings, original response, native table, source/version, schema evidence, geometry, case-specific suitability and UI agreement. `REVIEW_CANDIDATE` only means all software gates passed. For official exclusions or uncertain applicability do not promote any candidate. For low-accuracy or atypical conditions review analogous gauged records and document judgment. An arid-zone return must be explicitly qualified against the currently observed service version.
@@ -62,14 +62,23 @@ Use UTF-8 CSV (optional BOM); exact header sets except `catchments.csv` may incl
 
 Hash an existing file locally, e.g. PowerShell `(Get-FileHash -Algorithm SHA256 path/to/file).Hash.ToLowerInvariant()`. Capture canonical POST hash with the same sorted compact JSON rule as `payload_digest`; use the *observed* strings. The receipts are attestations by the authorised operator; file hashes and replay prove consistency, not that the server actually returned a file or that its input echo is true.
 
-`response_schema.csv` has a single row: `native_headers` (all actual native CSV headers separated by `|`), `id_column=Catchment`, distinct `aep_column,flow_column,lower_column,upper_column`, `aep_unit=percent`, `flow_unit=m3/s`, `confidence_level_percent=90`, `model_version` (must match receipt), and `schema_evidence` (observed model/response version, UI labels and capture reference). No implicit header aliases, fraction/ARI conversions, bound estimation, interpolation or unit conversions. Inspect the raw response schema before filling this file. Do not use the synthetic column names for live data. Unknown, renamed or duplicate columns, incomplete bounds or schema shifts block a candidate.
+`response_schema.csv` has a single row: `native_headers` (all actual native CSV headers separated by `|`), explicit ID, event, flow and bound column names, `aep_unit` (the event-label encoding), `flow_unit=m3/s`, `confidence_level_percent=90`, `model_version` (must match receipt), and `schema_evidence` (observed model/response version, UI labels and capture reference). The single supported non-synthetic mapping is:
+
+| Field | Value |
+| --- | --- |
+| native_headers | `aep\|upper_limit\|lower_limit\|flow\|Catchment` (order may vary; exact set required) |
+| id_column / aep_column | `Catchment` / `aep` |
+| flow_column / lower_column / upper_column | `flow` / `lower_limit` / `upper_limit` |
+| aep_unit / model_version | `rffe_2016_v1_reciprocal_label` / `RFFE Model 2016 v1` |
+
+The embedded script's misleadingly named `aep` labels **2, 5, 10, 20, 50, 100** map to UI percentages **50, 20, 10, 5, 2, 1**, respectively. This is an exact six-value lookup, not a general ARI-to-AEP conversion. The official downloadable JSON has the equivalent table in `weighted_resp_rounded`, not its top-level `results` (nearby gauges); unrounded/base tables are separate. The package reuses Ryan's HTML parser, not a new JSON parser. Do not use a stale banner in the JSON text summary as the observed model version; compare the UI and version fields. The synthetic fixture's `percent` encoding is restricted to synthetic model markers and does not accept the native `aep` column. Unknown models, renamed/extra/duplicate columns, unsupported labels, incomplete bounds or evidence shifts block a candidate. No implicit aliases, general fraction/ARI conversions, bound estimation, interpolation or additional unit conversions. Inspect the actual raw response schema and capture evidence before filling this file; the template alone is never evidence.
 
 ## Outputs and dispositions
 
 | Output | Interpretation |
 | --- | --- |
 | `catchment_status.csv` | One status per PR #5 catchment, reason, flags, number of native events parsed before final evidence/applicability checks and retained raw hash. |
-| `rffe_review_candidate.csv` | Exactly PR #5 fields: `catchment_id,request_id,aep_percent,flow_m3s,lower_m3s,upper_m3s,source`. Only fully valid six-event candidates. Explicit unapproved marker and source metadata. No placeholders or zeros. |
+| `rffe_review_candidate.csv` | Exactly PR #5 fields: `catchment_id,request_id,aep_percent,flow_m3s,lower_m3s,upper_m3s,source`. Only fully valid six-event candidates. Explicit unapproved marker and source metadata including event-label encoding. No placeholders or zeros. |
 | `handoff/`, `capture/` | Byte copies of the three handoff inputs and available recognised capture artifacts; no unrelated local files copied. Preserve remaining independent UI/POST/transport receipts in the approved local capture archive. Raw data is not sanitized: treat HTML as data and import CSV safely, not as executable content. |
 | `review_manifest.json` | Workflow version, UTC, pin and replay status, counts and hash for each output file. Written last; absence means incomplete publication. New-only outputs; not a multi-file atomic transaction. |
 

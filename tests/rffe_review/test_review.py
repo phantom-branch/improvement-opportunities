@@ -331,6 +331,10 @@ def test_prepare_capture_templates(case: tuple[Path, Path, Path]) -> None:
     row = rows(output / "capture_receipts_template.csv")[0]
     assert row["request_id"] == KEY
     assert row["submitted_payload_sha256"] == "" and row["outcome"] == ""
+    schema = rows(output / "response_schema_template.csv")[0]
+    assert schema["aep_unit"] == "rffe_2016_v1_reciprocal_label"
+    assert schema["model_version"] == "RFFE Model 2016 v1"
+    assert schema["schema_evidence"] == ""
     with pytest.raises(FileExistsError):
         review.prepare_capture(handoff, output)
 
@@ -346,7 +350,8 @@ def test_unavailable_input(case: tuple[Path, Path, Path]) -> None:
     assert rows(output / "rffe_review_candidate.csv") == []
 
 
-def test_actual_pr5_optional(tmp_path: Path) -> None:
+@pytest.mark.parametrize("native_schema", [False, True])
+def test_actual_pr5_optional(tmp_path: Path, native_schema: bool) -> None:
     """Execute the real pinned PR #5 CLI in a separate source environment, not a copied implementation."""
     source = os.environ.get("REGIONAL_FLOW_PR5_SRC")
     if not source:
@@ -374,6 +379,8 @@ def test_actual_pr5_optional(tmp_path: Path) -> None:
     subprocess.run([*command, "--output", str(handoff)], check=True, env=env, capture_output=True)
     capture = tmp_path / "capture"
     shutil.copytree(FIXTURE / "capture", capture)
+    if native_schema:
+        native_2016_capture(capture)
     receipt(capture, input_sha256=sha(handoff / "input_catchments.csv"))
     output = tmp_path / "review"
     ryan = os.environ.get("RYAN_RFFE_SCRIPT")
@@ -392,3 +399,122 @@ def test_actual_pr5_optional(tmp_path: Path) -> None:
     assert [
         (int(r["aep_percent"]), float(r["flow_m3s"]), float(r["lower_m3s"]), float(r["upper_m3s"])) for r in events
     ] == EXPECTED
+
+
+def native_2016_capture(capture: Path) -> None:
+    """Fabricate flow values with the observed field names and native event encoding."""
+    native = [
+        {
+            "aep": str(label),
+            "upper_limit": str(upper),
+            "lower_limit": str(lower),
+            "flow": str(flow),
+        }
+        for label, (_, flow, lower, upper) in zip((2, 5, 10, 20, 50, 100), EXPECTED, strict=True)
+    ]
+    path = capture / "rffe_results.csv"
+    write(path, [{**row, "Catchment": "SYNTHETIC_A"} for row in native])
+    raw = capture / "SYNTHETIC_A_rffe.txt"
+    raw.write_text(f"<html><script>var results = {native!r}; var allCatchmentResults = [];</script></html>")
+    write(
+        capture / "response_schema.csv",
+        [
+            {
+                "native_headers": "aep|upper_limit|lower_limit|flow|Catchment",
+                "id_column": "Catchment",
+                "aep_column": "aep",
+                "flow_column": "flow",
+                "lower_column": "lower_limit",
+                "upper_column": "upper_limit",
+                "aep_unit": "rffe_2016_v1_reciprocal_label",
+                "flow_unit": "m3/s",
+                "confidence_level_percent": "90",
+                "model_version": "RFFE Model 2016 v1",
+                "schema_evidence": "Synthetic data, independently observed native event encoding",
+            }
+        ],
+    )
+    receipt(capture, native_sha256=sha(path), raw_sha256=sha(raw), model_version="RFFE Model 2016 v1")
+
+
+@pytest.mark.parametrize("replay", [False, True])
+def test_observed_2016_schema(case: tuple[Path, Path, Path], replay: bool) -> None:
+    handoff, capture, output = case
+    native_2016_capture(capture)
+    source = os.environ.get("RYAN_RFFE_SCRIPT") if replay else None
+    if replay and not source:
+        pytest.skip("Provide authorised local pinned Ryan script for observed encoding replay")
+    assert review.run_review(handoff, capture, output, ryan_script=Path(source) if source else None) == {
+        "REVIEW_CANDIDATE": 1
+    }
+    data = rows(output / "rffe_review_candidate.csv")
+    assert [
+        (int(r["aep_percent"]), float(r["flow_m3s"]), float(r["lower_m3s"]), float(r["upper_m3s"])) for r in data
+    ] == EXPECTED
+    assert all("event_encoding=rffe_2016_v1_reciprocal_label" in row["source"] for row in data)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("aep_unit", "percent"),
+        ("model_version", "RFFE Model 2021"),
+        ("aep_column", "flow"),
+        ("native_headers", "aep|upper_limit|lower_limit|flow|Catchment|extra"),
+        ("lower_column", "upper_limit"),
+    ],
+)
+def test_2016_schema_shift(case: tuple[Path, Path, Path], field: str, value: str) -> None:
+    capture = case[1]
+    native_2016_capture(capture)
+    schema = capture / "response_schema.csv"
+    write(schema, [{**rows(schema)[0], field: value}])
+    expect(case, "SCHEMA_ERROR")
+
+
+@pytest.mark.parametrize("label", ["1", "3", "2.5", "0.5", "nan", "50", "1000"])
+def test_wrong_or_duplicate_2016_native_label(case: tuple[Path, Path, Path], label: str) -> None:
+    capture = case[1]
+    native_2016_capture(capture)
+    data = rows(capture / "rffe_results.csv")
+    data[0]["aep"] = label
+    native_change(capture, data)
+    expect(case, "INVALID_RESPONSE")
+
+
+def test_2016_incomplete_native_result(case: tuple[Path, Path, Path]) -> None:
+    capture = case[1]
+    native_2016_capture(capture)
+    native_change(capture, rows(capture / "rffe_results.csv")[:-1])
+    status = expect(case, "INCOMPLETE_RESPONSE")
+    assert status["reason"] == "Missing AEP percent: 1"
+
+
+def test_2016_unknown_model_real_receipt(case: tuple[Path, Path, Path]) -> None:
+    capture = case[1]
+    native_2016_capture(capture)
+    # Deliberately false real-capture claim to test rejection; no actual service record.
+    receipt(capture, source_kind="authorized_reference", model_version="RFFE Model 2021")
+    expect(case, "UNVERIFIED_EVIDENCE")
+
+
+def test_2016_non_synthetic_requires_replay(case: tuple[Path, Path, Path]) -> None:
+    capture = case[1]
+    native_2016_capture(capture)
+    # Exercise the non-synthetic receipt gate using entirely fabricated data.
+    receipt(capture, source_kind="authorized_reference")
+    status = expect(case, "UNVERIFIED_EVIDENCE")
+    assert "require pinned raw replay" in status["reason"]
+
+
+def test_raw_replay_schema_shift_optional(case: tuple[Path, Path, Path]) -> None:
+    source = os.environ.get("RYAN_RFFE_SCRIPT")
+    if not source:
+        pytest.skip("Provide authorised local pinned Ryan script for observed encoding replay")
+    handoff, capture, output = case
+    native_2016_capture(capture)
+    raw = capture / "SYNTHETIC_A_rffe.txt"
+    raw.write_text(raw.read_text().replace("'aep':", "'new_service_field': 'unknown', 'aep':"))
+    receipt(capture, raw_sha256=sha(raw))
+    assert review.run_review(handoff, capture, output, ryan_script=Path(source)) == {"INVALID_RESPONSE": 1}
+    assert "columns disagree" in rows(output / "catchment_status.csv")[0]["reason"]
