@@ -1,0 +1,28 @@
+# Issue #10 — Consolidated regional flow Excel reporting
+
+**Assigned scope:** standalone review-ready reporting contract and trial implementation; not production acceptance. [Issue #10](https://github.com/phantom-branch/improvement-opportunities/issues/10). Owner authorised implementation. Base: main `2df01c8a1a97341e50eb3283ca559bf3ada18cee`; working branch `feat/issue-10-regional-flow-reporting`. No source producer changes or common configuration changes. Open PRs #5, #11–14, #16 and #19 reviewed for overlap; #5/#19 are explicit version-bound artifact dependencies, not imported packages or copied implementation. Issue #7 characterisation and other future modules remain separate.
+
+## Reuse and engineering decision
+
+Inspected Ryan Tools main at `575409ad2a3f0be69ebdd052b54b8fd4aeec2480`: [ExcelExporter](https://github.com/Chain-Frost/ryan-tools/blob/575409ad2a3f0be69ebdd052b54b8fd4aeec2480/ryan_library/functions/excel_export.py), [license](https://github.com/Chain-Frost/ryan-tools/blob/575409ad2a3f0be69ebdd052b54b8fd4aeec2480/LICENSE) (Sustainable Use License v1.0; adoption/redistribution subject to its terms). Reviewed [PR #378](https://github.com/Chain-Frost/ryan-tools/pull/378) safe publication work. The existing general-purpose public `ExcelExporter.export_dataframes` takes named pandas DataFrame/sheet lists, output directory, file name, widths and optional data dictionary. Its Excel writer uses pandas/openpyxl and has CSV/Parquet fallback for Excel size limits. The public API has no explicit literal-string typing, formula/error-cell rejection, frozen review headers, required final XLSX/manifest contract or all-cell readback. Importing the Ryan package and sanitising/reopening a generic export would introduce extra dependencies and write untrusted cells before enforcing literal types. We therefore qualify a minimal report-specific openpyxl adapter (MIT, 3.1.5 verified) only for this experiment; no general Excel exporter duplicate, no copied Ryan code or workbook assets, and no changes to shared exporter. Revisit adapter integration with Ryan's safe publication and reporting interfaces when #378 and producer schemas are reviewed; do not promote a competing generic exporter.
+
+Direct inputs and source outputs remain authoritative. No hydrology or design calculations in report. Technical references and source status inherited from supplied manifests/records. See [tool contract and commands](../tools/regional-flow-reporting.md). `Regional Method Flow v2.xlsx` is a comparator only, not a report template.
+
+## Validation evidence
+
+Linux Python 3.12.16; pytest 9.2.0, Ruff 0.16.6, strict Pyright 1.1.414, build 1.6.1; openpyxl 3.1.5 from the existing local environment. Actual source producer versions: PR #5 exact clean checkout `cf0d2c33d722a2b35d146565d16908239f6b4159`; PR #19 local verified tree `c6e8d024e366c60a1dbe80c007acd9768fc1d53a`, equal to remote head `472874eecedc9c4c07a6836e7b8f44075ad4aa5b`. The [synthetic snapshot and workbook](../../tests/fixtures/regional-flow-reporting/) contain four test catchments, 72 flow records (14 numeric, 58 blank) and 24 optional diagnostic records (6 available, 18 blank). No RFFE call was made; synthetic reviewed inputs supplied locally. The generated example's manifest binds the actual workbook and both source manifests.
+
+Local validation commands (with the selected local virtual-environment interpreter; `PYTHONPATH=src` for source checkout):
+
+- `python -m pytest -q`: 34 passed, zero skips with openpyxl present (includes package baseline).
+- `python -m ruff format --check .` and `python -m ruff check .`: pass.
+- `python -m pyright --pythonpath <venv-python>`: strict, zero errors/warnings.
+- `python -m build --no-isolation`: sdist and wheel.
+- Actual PR #5/19 CLI replay and report CLI: manifest-bound synthetic run and comparison, source unchanged, exact summary/detail parity, status and failure-path tests, no formulas/external links. Highly precise values and 1.72e-64 coefficient preserved within relative 1e-14 (zero absolute tolerance); numeric zero distinct from missing. Two exports semantically identical to source snapshots; byte identity not required because XLSX timestamps may vary.
+- Failure guards tested: hash tamper, missing files, schema/version, counts, conflicting trace fields, inconsistent event basis, RFFE requests, stale comparison, incorrect controller value and child pointer, unsupported flow/status and number, existing or nested output, optional dependency unavailable, formula/error-cell injection and cell length/control characters. No unapproved scope changes.
+
+Hosted Windows Python 3.11 CI not yet executed at writing; no CI change. Portable workbook preview rendered representative ranges of all nine tabs; visually reviewed for readability, headings and blank values. Native Excel review **not performed**. The developer checks exercise the optional writer locally; hosted default environment without openpyxl skips four writer checks as documented.
+
+## Closeout and handoff
+
+Assigned implementation/synthetic trial: complete for draft review, independent from other branches. Engineering acceptance, native Excel usability, owner-approved dependency/redistribution, accepted producer schemas, representative local validation and hosted CI are outstanding; do not merge or promote. Report only verified snapshots, not project-ready design flows. If #5 or #19 schemas change after review, requalify consumer in a coordinated integration PR. Keep Issue #10 open until owner reviews the validation and native Excel gate. No project/client materials or outcomes published. No Ryan Tools promotion pending Ryan's approval.
