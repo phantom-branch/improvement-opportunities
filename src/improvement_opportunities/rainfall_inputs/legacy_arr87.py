@@ -1,0 +1,193 @@
+"""Evaluate saved ARR87 standard-ARI coefficients, not modern IFD or regional equations."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from math import exp, isfinite, log
+from pathlib import Path
+
+from .qualification import Event, IFDRow, Location, Receipt
+
+_STANDARD_ARI = (1, 2, 5, 10, 20, 50, 100)
+
+
+@dataclass(frozen=True)
+class ARR87Curve:
+    """One archived polynomial, coefficient order A through G (constant first)."""
+
+    ari_year: int
+    coefficients: tuple[float, ...]
+
+    def __post_init__(self) -> None:
+        if type(self.ari_year) is not int or self.ari_year not in _STANDARD_ARI:
+            raise ValueError("Only published ARR87 standard ARIs are supported")
+        if len(self.coefficients) != 7 or any(
+            type(c) not in (float, int) or not isfinite(c) for c in self.coefficients
+        ):
+            raise ValueError("Supply seven finite coefficients, constant first (A through G)")
+
+    def intensity(self, event: Event) -> float:
+        """BoM ARR87 help: ln(I in mm/h) polynomial of ln(T in hours)."""
+        if event.frequency_kind != "ARI_year" or event.frequency != self.ari_year:
+            raise ValueError("Exact ARR87 ARI required, never AEP or EY")
+        if not 5 <= event.duration_min <= 4320:
+            raise ValueError("Duration outside published ARR87 5 minute to 72 hour range")
+        x = log(event.duration_min / 60)
+        log_i = 0.0
+        for coefficient in reversed(self.coefficients):
+            log_i = log_i * x + coefficient
+        try:
+            value = exp(log_i)
+        except OverflowError as exc:
+            raise ValueError("Invalid ARR87 polynomial intensity") from exc
+        if not isfinite(value) or value <= 0:
+            raise ValueError("Invalid ARR87 polynomial intensity")
+        return value
+
+
+@dataclass(frozen=True)
+class ARR87Result:
+    """Receipt, requested coordinate, actual node and original coefficients."""
+
+    requested: Location
+    receipt: Receipt
+    curves: tuple[ARR87Curve, ...]
+    rows: tuple[IFDRow, ...]
+    as_of: date
+    max_age_days: int
+    reference_only: bool
+
+    @property
+    def status(self) -> str:
+        return "reference_only" if self.reference_only else "input_checks_passed_not_engineering_approved"
+
+
+def qualify_arr87_curves(
+    curves: Sequence[ARR87Curve],
+    receipt: Receipt,
+    raw_path: Path,
+    *,
+    requested: Location,
+    events: Sequence[Event],
+    required_provider_version: str,
+    as_of: date,
+    max_age_days: int,
+    reference_only: bool = False,
+) -> ARR87Result:
+    """Check historical node identity and exact events before evaluating curves.
+
+    Receipt location is the displayed *sampled node*, not requested point.
+    Same confirmed geographic datum required; exact half-cell ties fail closed.
+    The caller transcribes/reads the actual source coefficient table and
+    independently verifies it. This is not an ARR87 live response parser.
+    """
+    if (receipt.dataset, receipt.source_key, receipt.data_version, receipt.provider_version, receipt.units) != (
+        "ARR1987_polynomial",
+        "BoM ARR87 coefficients",
+        "ARR1987",
+        required_provider_version,
+        "ln(mm/h) coefficients A-G; ln(hours)",
+    ):
+        raise ValueError("ARR87 coefficient source/version/units mismatch")
+    if required_provider_version == "unversioned" and not reference_only:
+        raise ValueError("Unversioned ARR87 curves require reference-only mode")
+    _verify_node(receipt.location, requested)
+    receipt.verify(raw_path, as_of=as_of, max_age_days=max_age_days, reference_only=reference_only)
+    index: dict[float, ARR87Curve] = {c.ari_year: c for c in curves}
+    if not index or len(index) != len(curves):
+        raise ValueError("Missing or duplicate ARR87 curves")
+    if not events or len(set(events)) != len(events):
+        raise ValueError("Missing or duplicate requested ARR87 events")
+    rows: list[IFDRow] = []
+    for event in events:
+        curve = index.get(event.frequency)
+        if curve is None:
+            raise ValueError("Missing exact ARR87 ARI coefficient curve")
+        rows.append(IFDRow(event, curve.intensity(event), "mm/h"))
+    return ARR87Result(requested, receipt, tuple(curves), tuple(rows), as_of, max_age_days, reference_only)
+
+
+def _verify_node(node: Location, requested: Location) -> None:
+    if node.crs != requested.crs or node.role != "point" or requested.role == "catchment":
+        raise ValueError("ARR87 request and node must use the same point datum")
+    if node.geometry_sha256 is not None or requested.geometry_sha256 is not None:
+        raise ValueError("ARR87 historic IFD is a point response, not areal rainfall")
+    spacing = Decimal("0.025")
+    for observed, target in ((node.latitude, requested.latitude), (node.longitude, requested.longitude)):
+        coordinate = Decimal(str(observed))
+        if coordinate % spacing or abs(coordinate - Decimal(str(target))) >= spacing / 2:
+            raise ValueError("ARR87 displayed node is not an unambiguous nearest 0.025-degree grid point")
+
+
+@dataclass(frozen=True)
+class ARR87MasterInputs:
+    """Six original master-chart intensities plus original skew/F2/F50.
+
+    These are the raw source inputs, not fitted polynomial outputs or modern
+    equivalent probability values. No reconstruction of ARR87 curves here.
+    """
+
+    intensities: tuple[IFDRow, ...]
+    skew: float
+    f2: float
+    f50: float
+
+    def __post_init__(self) -> None:
+        expected = {Event(d, a, "ARI_year") for d in (60, 720, 4320) for a in (2, 50)}
+        if len(self.intensities) != 6 or {row.event for row in self.intensities} != expected:
+            raise ValueError("Require six original ARR87 master-chart events (2/50 years at 1/12/72 hours)")
+        if any(row.unit != "mm/h" for row in self.intensities):
+            raise ValueError("Master-chart parameters require original mm/h intensities")
+        if any(type(v) not in (float, int) or not isfinite(v) for v in (self.skew, self.f2, self.f50)):
+            raise ValueError("Skew and geographical factors must be finite")
+        if self.f2 <= 0 or self.f50 <= 0:
+            raise ValueError("Geographical factors must be positive")
+
+
+@dataclass(frozen=True)
+class ARR87MasterResult:
+    requested: Location
+    receipt: Receipt
+    inputs: ARR87MasterInputs
+    as_of: date
+    max_age_days: int
+    reference_only: bool
+
+    @property
+    def status(self) -> str:
+        return "reference_only" if self.reference_only else "input_checks_passed_not_engineering_approved"
+
+
+def qualify_arr87_master_inputs(
+    inputs: ARR87MasterInputs,
+    receipt: Receipt,
+    raw_path: Path,
+    *,
+    requested: Location,
+    required_provider_version: str,
+    as_of: date,
+    max_age_days: int,
+    reference_only: bool = False,
+) -> ARR87MasterResult:
+    """Raw master-chart handoff only; values must be read from saved source.
+
+    Caller checks original printed table and definitions against receipt, and
+    selects the applicable regional method separately. No fitted-curve or
+    modern IFD values may be substituted for these original parameters.
+    """
+    if (receipt.dataset, receipt.source_key, receipt.data_version, receipt.provider_version, receipt.units) != (
+        "ARR1987_master_inputs",
+        "BoM ARR87 raw data",
+        "ARR1987",
+        required_provider_version,
+        "mm/h; skew,F2,F50 dimensionless",
+    ):
+        raise ValueError("ARR87 raw-data source/version/units mismatch")
+    if required_provider_version == "unversioned" and not reference_only:
+        raise ValueError("Unversioned ARR87 raw data require reference-only mode")
+    _verify_node(receipt.location, requested)
+    receipt.verify(raw_path, as_of=as_of, max_age_days=max_age_days, reference_only=reference_only)
+    return ARR87MasterResult(requested, receipt, inputs, as_of, max_age_days, reference_only)
