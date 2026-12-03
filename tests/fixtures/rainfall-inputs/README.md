@@ -65,3 +65,66 @@ data © Commonwealth of Australia (Geoscience Australia).
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
 [BoM disclaimer](https://www.bom.gov.au/disclaimer).
 No endorsement. Check any extra datasets' permissions before reuse or distribution.
+
+## Ancillary replay
+
+`replay_ancillary_reference.py` is an additional optional, deterministic
+read-only replay using the actual PyTUFLOW 1.3.1 package pinned by Ryan Tools,
+not mocked readers or the provider API. Do not reach out to ARR/BoM to obtain
+fresh inputs for this test. Obtain original authorised fixture copies from:
+
+- [Ryan test-data pin b7fca698](https://github.com/Chain-Frost/ryan-tools-test-data/blob/b7fca6986abb870564452c6ed8f886461e2e8a10/hydrology/spatial-ifd-nsw-2026-12-01/results%282%29.json):
+  `hydrology/spatial-ifd-nsw-2026-12-01/results(2).json`. Point -29.573,
+  152.648; 2026v1; recorded capture 2026-11-28 12:18:59 UTC, received in
+  the upstream reference collection 1 December 2026. The datum is not
+  confirmed; layer versions are independently compared to displayed source
+  metadata, not inferred from filename. SHA-256
+  `ccbcf3a9a9966ce511d753d30ea175fa21e5f23aea17df67becf1213ed5cab68`.
+- [Ryan Tools cached input fixtures at 575409ad](https://github.com/Chain-Frost/ryan-tools/tree/575409ad2a3f0be69ebdd052b54b8fd4aeec2480/tests/functions/hydrology/fixtures/arr_cached):
+  `baseline.json`, `climate.json`, `point.csv`, `areal.csv`. Small
+  upstream PyTUFLOW extracts; embedded release/retrieval dates unavailable.
+  Baseline echoes the public point, but climate lacks coordinates. Do not
+  treat any of them as current location-specific production data. In the
+  reference receipt the received date for an undated extract denotes the
+  date of local inspection, not original download. Known hashes are frozen
+  in the replay and report. The point and areal CSVs are separate regional
+  reference datasets, not verified downloads for this point.
+- [Ryan pinned PyTUFLOW wheel](https://github.com/Chain-Frost/ryan-tools/tree/575409ad2a3f0be69ebdd052b54b8fd4aeec2480/repo-scripts/wheels/pytuflow/0121101650fd8e931af8d09cadb23bd43f6fefbd):
+  `pytuflow-1.3.1-py3-none-any.whl`, upstream commit
+  `0121101650fd8e931af8d09cadb23bd43f6fefbd`, SHA-256
+  `b223a803d5c900b85c50855fc18128855dde016ac60e191de63043b440538fc3`.
+  Install the approved wheel and its required import dependencies
+  in a separate validation environment; no wheel or source code is copied
+  into this repo (see upstream licensing). Replay does not require native
+  TUFLOW model execution.
+
+Independent comparisons: the [public Data Hub example](https://data.arr-software.org/?All=on&lat_coord=-29.573&lon_coord=152.648)
+reviewed 3 December 2026 (displayed access time 03:03AM, timezone not supplied),
+and [ARR Book 2 v4.2 Table 2.4.2](https://www.arr-software.org/pdfs/ARR_190514_Book2_V4.2.pdf#page=85)
+printed p65. The official display supplies the loss, preburst, pattern ID and
+climate-factor expected values; the guideline supplies the nine ARF
+coefficients. 60-min 1% example preburst depth 88.3 × 0.455 = 40.1765 mm,
+independently displayed as 40.2 mm; the input is explicitly the current 2030
+point IFD, not the historical grid. Compare displayed rounded values exactly,
+arithmetic within 1e-10 for numerical representation, 76 pattern increments
+against independent Decimal normalization of the original weights. For
+regional TP CSVs independently select the original ten rows per event
+(60 min rare point; 720 min, 100 km² areal), compare every parsed increment and
+duration/timestep closure; allow at most half the 0.01% published increment
+quantum per increment in the summed 100% check. Test area is illustrative;
+not a delineated catchment. Climate comparison is an unlocated reader
+diagnostic, not evidence of site identity.
+
+From the project root with the approved reader installed:
+
+```bash
+python tests/fixtures/rainfall-inputs/replay_ancillary_reference.py "<path-to-results(2).json>" "<path-to-ryan-arr_cached>" "<new-evidence.json>"
+```
+
+Use a new output path and normal Python (not `-O`); source hashes verified,
+no original writes or network. [Derived reference evidence](ancillary-reference.json)
+SHA-256 `c27886aea28d746e9acb6b91123d21758cbee7cf186c70e1cb06b3c39904e9f3`.
+The source dates, region identities, assumptions and units in the script/report
+distinguish these independent inputs rather than claiming one site snapshot.
+ARR data © Commonwealth of Australia (Geoscience Australia), CC BY 4.0;
+see [attribution](https://data.arr-software.org/about).

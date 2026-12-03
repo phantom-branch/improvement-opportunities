@@ -23,8 +23,8 @@ items (including a manifest with coordinates) to this public repository.
 Source review: 3 December 2026. The following describes documented availability,
 not live service parity. **Automatic** means a documented existing source/tool path
 exists, subject to permissions and cache availability. The adapter directly reads
-only the verified ARR native BoM point table; other rows are handoffs from maintained
-readers or engineering inputs. Do not silently use a nearby result or zero for gaps.
+the verified ARR native BoM point table and selected ancillary ARR layers through
+existing upstream readers; other rows are handoffs or engineering inputs. Do not silently use a nearby result or zero for gaps.
 
 | Input / normalized units and identity | Automated source and existing interface | Limitations / downstream input decision |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ readers or engineering inputs. Do not silently use a nearby result or zero for g
 | Current/default or alternative IFD | [ARR IFD guidance](https://data.arr-software.org/ifd_general), `BoMIFD` (default/frequently `RecIFD` in response), `AllIFDDatasets`, `CCAdjIFDDatasets`; PyTUFLOW `ArrApiResponse.ifd_table(year)`; saved JSON via Ryan `nested_storm_sources.read_arr_response` | ARR 2026v1 defaults 2030; jurisdiction may choose envelope, historical/native/current available as described in [changelog](https://data.arr-software.org/changelog). Specify product, exact table, period, SSP, jurisdiction and if adjustment applied; do not feed to legacy regional formula. Direct parser not qualified here. |
 | Mean annual rainfall, mm/year | BoM [AGCD rainfall averages](https://www.bom.gov.au/climate/maps/averages/rainfall/about.shtml), [metadata](https://www.bom.gov.au/climate/maps/averages/rainfall/metadata.shtml), [gridded climate dataset availability](https://www.bom.gov.au/climate/averages/climatology/gridded-data-info/gridded_datasets_summary.shtml); climate station statistics as alternate | No MAR option in documented ARR Data Hub API. 1991–2020 climatological grid, not legacy calibration MAR necessarily. Use separately approved station climatology or native grid, record averaging period, station record/coverage or polygon intersections and CRS. Station point is not catchment average; historical source/period adopted by regional method must be established. No MAR reader or geospatial algorithm added. |
 | Legacy ARR1987 design rainfall intensity (mm/h), ARI years, minutes | [BoM ARR87 archive tool](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/), [technical help](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/howtoIFDTool.shtml) | Original 13 standard durations 5 min–72 h, 7 frequencies 1–100 year ARI; nearest 0.025° node. Manual archival export/check while tool available; no verified automated endpoint or parser. Keep raw chart inputs (six master values, regional skew and short-duration factors) and polynomial coefficients where demanded by legacy equations, separately from current IFD. No interpolation or conversion of ARI to modern AEP in adapter. |
-| Initial storm/burst loss (mm), continuing loss (mm/h) | `StormLosses`, `CCAdjLosses`; `pytuflow.arr.api_client.ArrApiResponse.layer` and Ryan `rainfall_loss_workflow`, `rainfall_loss_screening`, `arr_user_climate_losses` | Capture storm versus burst definition, preburst already accounted for or not, provider/jurisdiction flags, grid/catchment aggregation and climate loss reference year; engineer decides loss method and adopted IL/CL by catchment/soil, calibration and local guidance. No assumption that regional losses are calibrated local losses. |
+| Initial storm/burst loss (mm), continuing loss (mm/h) | `NewStormLosses` or jurisdiction-specific `StormLosses`, `CCAdjLosses`; `pytuflow.arr.api_client.ArrApiResponse.layer` and Ryan `rainfall_loss_workflow`, `rainfall_loss_screening`, `arr_user_climate_losses` | Capture storm versus burst definition, preburst already accounted for or not, provider/jurisdiction flags, grid/catchment aggregation and climate loss reference year; engineer decides loss method and adopted IL/CL by catchment/soil, calibration and local guidance. No assumption that regional losses are calibrated local losses. |
 | Temporal patterns | `TemporalPatterns`, `ArealTemporalPatterns`; saved point/areal TP CSVs/ZIPs via PyTUFLOW and existing screening workflow | Region IDs, pattern event ID, duration min, AEP band, timestep min, sequence increments (% or fraction), point/areal area class and all required ensemble members. Preserve original payload/ZIP and extracted files; check increments sum to 100% or 1, coverage and timestep/duration closure through existing engine. Missing areal patterns are not a point substitute. |
 | Preburst | `Preburst`, `OtherPreburst`, jurisdiction-dependent `RecPreburstTP`; existing ARR response and loss/storm workflow | Depth mm or dimensionless ratio, percentile, duration/AEP, pattern ID and source baseline. 2026v1 default uses 2030 IFD-derived preburst; do not subtract preburst twice or mix ratio/depth or baselines. Engineer selects burst vs complete storm and percentile. |
 | ARF inputs | `ARFParams` exact region and coefficients a–i, [ARR Book 2](https://arr.ga.gov.au/arr-guideline); Ryan `nested_storm_sources.arf_for_curve` delegating to `pytuflow.arr.arf.arf_factors`; historical `ARF-calcs.py` | Need catchment area km², duration min, annual probability, region and applicability, min/frequent-event policies. Dimensionless ARF, not rainfall itself. Check frequent-event rules, duration below 30 min, area/duration range, zero/unity fallback; no new equation in this PR. |
@@ -184,3 +184,88 @@ def qualify(rows: list[IFDRow], receipt: Receipt, raw_path: Path):
 
 See [work record](../work/issue-9-rainfall-input-qualification.md) for verification,
 scope and outstanding provider gates.
+
+## Ancillary point-layer qualification (follow-up)
+
+The optional `rainfall_inputs.ancillary` module adds a **read-only** bridge to
+the actual PyTUFLOW `ArrApiResponse.layer` reader, not a second ARR parser or
+rainfall-processing implementation. Install an approved ARR-capable PyTUFLOW
+version separately; the core package still has no runtime dependencies.
+No other reader is automatically substituted when it is unavailable.
+
+```python
+from datetime import date
+from pathlib import Path
+
+from improvement_opportunities.rainfall_inputs import Event, Location, Receipt
+from improvement_opportunities.rainfall_inputs.ancillary import exact_event_cell, read_arr_point_layers
+
+
+def inspect_burst_loss(
+    raw: Path,
+    receipt: Receipt,
+    site: Location,
+    as_of: date,
+    max_age_days: int,
+) -> object:
+    # Example for an explicitly selected ARR 2026v1 NSW layer ONLY.
+    # Confirm the actual provider metadata, units and method before selecting.
+    layers = read_arr_point_layers(
+        raw,
+        [receipt],
+        {"burst": ("BurstLossesNew", "2026_v1", "2026v1", "mm or Use PB TP")},
+        location=site,
+        as_of=as_of,
+        max_age_days=max_age_days,
+    )
+    return exact_event_cell(layers["burst"], Event(60, 1, "AEP_percent"))
+```
+
+Use a receipt per exact requested layer, all for the **same raw response and
+provider version**. The bridge checks the receipts, raw SHA, root version,
+numeric latitude/longitude echo, explicit centroid-sampling flag, and presence
+of nonempty named layers; it does not establish a datum from coordinate
+equality. Only point/centroid scalar requests are accepted (no geometry
+fingerprint or catchment-mean input). Layer-level versions and units must be
+attested from source metadata by the caller. The literal provider version
+`unversioned` requires explicit `reference_only=True`, never ordinary use.
+Keep raw files, receipts, exact layer names and review status together; do not
+assemble a synthetic response from separate captures. Receipt-only checks
+remain appropriate for CSV/ZIP and other local products.
+
+`exact_event_cell` checks a saved ARR split table's duration axis (integer
+minutes), numeric AEP percent axis, shape, duplicate labels, and exact requested
+event. Returns the **original** value, not normalized IL, a rainfall factor or
+an adopted parameter; blanks/nonfinite numeric values fail, and explicit
+"Use PB TP" markers are retained. It is a QA helper for source-specific split
+tables, **not** an interpolation function or a general-purpose parser.
+Nested pattern cells, source-specific units, physical ranges, percentile,
+climate baseline and marker resolution must still be validated by the relevant
+maintained consumer. Do not interpret a marker as a numeric loss, apply
+preburst to an already derived burst loss, or infer WA losses from NSW values.
+
+### Reference evidence and remaining gates
+
+The [ancillary replay](../../tests/fixtures/rainfall-inputs/README.md#ancillary-replay)
+uses retained public/authorised source fixtures and the actual pinned PyTUFLOW
+1.3.1 reader. It compares a current NSW versioned response against the official
+Data Hub display, plus separate historical/unversioned cached reader fixtures
+against the official display and ARR Book 2 v4.2 Table 2.4.2. It checks
+preburst and burst-loss exact cells at six AEPs, one recommended preburst
+pattern and derived depth, nine ARF coefficients, six storm-loss rows, and the
+selection and increments of 20 design temporal patterns. The superseded NSW
+loss pair is not substituted for the current table. NSW guidance confirms,
+for the example's Northern Rivers region at 10% AEP, storm IL 20 mm and CL
+2 mm/h; do not apply that jurisdiction-specific result in WA.
+Climate accessor outputs also match selected displayed factors, but the
+cached climate fixture lacks a location, version and acquisition date:
+diagnostic only, not a qualified project climate dataset.
+
+These checks establish bounded prospective reuse, **not** all-product live
+acquisition acceptance. A valid project package still requires location,
+dataset version and coverage evidence for each product, the approved WA
+regional inputs, exactly selected IFD and CC baseline, ARF applicability,
+TP ensemble/area and loss adoption decisions. Confirmation of #369 and delivery
+from #370, MAR period/aggregation, ARR1987 archive inputs and independent WA
+holdouts remain outstanding. No new data requests, statewide acquisition,
+calibration, PMP methodology or engineering promotion in this follow-up.

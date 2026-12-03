@@ -107,3 +107,82 @@ re-ran. Commands from this checkout:
   no changes to PR #5. Next action Ryan/owner review this bounded candidate
   and confirm allowed provider data, then approve independently scoped
   follow-ups if needed.
+
+## 3 December 2026 — ancillary qualification checkpoint (PR #13)
+
+Follow-up authorised for the outstanding independent ancillary reference
+checks. Continue on the existing draft #13 from head
+`544293858cd2af7189c465045c3f9c30477db86e`, without changing its independent
+base, shared interfaces or other worktrees. Current upstream main advanced
+to `2df01c8a1a97341e50eb3283ca559bf3ada18cee` (merged register #2 only);
+no overlapping paths. Checked changed-file lists for open PRs #3, #5, #11,
+#12, #14 and #16: no overlap. PR #5 head remains `cf0d2c33d722a2b35d146565d16908239f6b4159`;
+Ryan #370 remains draft at `bfa41c8f1dd1b327f24f0757b159c4dd1ab6a7cc`,
+without approved acquisition or official region data. #369 unresolved.
+Do not chase independent main changes or copy other PRs.
+
+### Scope and evidence
+
+Adds an optional exact-layer receipt/identity/shape gate through the actual
+existing PyTUFLOW reader and a narrow exact event lookup for source QA.
+No new source acquisition, interpolator, loss or climate algorithm, region
+inference, dependencies, engine or statewide work. Unversioned responses
+are explicitly reference-only. Operator-attested datum, layer release and
+units still require independent evidence; equality of numeric values does
+not establish source identity. Current recommended NSW products remain
+separate from superseded ones and from native historical IFD. Reuse
+[the pinned wheel and fixtures](../../tests/fixtures/rainfall-inputs/README.md#ancillary-replay);
+earlier statements about lack of actual PyTUFLOW replay and no ancillary
+field checks are superseded only for the following bounded reference evidence.
+
+| Check | Independent expectation / acceptance | Actual |
+| --- | --- | --- |
+| Versioned NSW ARR 2026v1 public retained response | 60 min, 50/20/10/5/2/1% AEP: 6 displayed preburst ratios, 6 burst IL cells including explicit nonnumeric marker, 6 pattern IDs and ratios | All exact; no marker coercion or missing event substitution |
+| Recommended preburst accessor | 88.3 mm (2030 point IFD) × 0.455 = 40.1765 mm, display 40.2 mm; ID 43252, 380 min / 5 min = 76 increments, sum 100%; independent normalization of original weights | All pass; arithmetic 1e-10 tolerance; explicit current basis, not a new combined-site package |
+| ARF coefficients and region | ARR Book 2 v4.2 Table 2.4.2 East Coast North a–i, displayed region | 9/9 match exactly; unversioned baseline |
+| Storm losses and region | Current published Northern Rivers 20 mm IL, six AEP-specific CLs / preburst percentiles, check 10% IL 20 / CL 2 against NSW official guidance; superseded IL 66 / CL 4.4 recorded separately | 6/6 rows and old pair exact; unversioned baseline; not WA |
+| Design temporal patterns | Independently select original CSV rows; ten rare 60-min point and ten 720-min areal at illustrative 100 km²; IDs, region, step, all increments, duration closure and sum within published rounding | 20/20 patterns pass; separate regional CSV fixtures, not site data |
+| Climate accessor | SSP2-4.5 2050, 10 historical-baseline rainfall factors and separate IL/CL factors equal published display | 12/12 match; diagnostic only: climate extract has no location, provider release or retrieval date |
+| Raw and repeatability | Verify five original SHA-256 values, pinned reader version, deterministic comparison evidence | Two byte-identical ancillary replays; [evidence](../../tests/fixtures/rainfall-inputs/ancillary-reference.json) SHA-256 `c27886aea28d746e9acb6b91123d21758cbee7cf186c70e1cb06b3c39904e9f3`; native replay remains byte-identical |
+
+Sources: public example display (previously documented coordinates only,
+access-time label 3 December 2026 03:03AM, zone unspecified), ARR Book 2
+v4.2 Table 2.4.2, original retained versioned NSW JSON at the public test-data
+pin, and separate unversioned PyTUFLOW cache extracts at Ryan Tools main.
+Full URLs, source capture and receipt dates, hashes, assumed CRS, source
+licence and precision rationale in fixture README and report. No new
+provider capture or confidential data sent, no extra raw provider files
+redistributed. The climate diagnostic shows a reader capability, not
+location/version parity. The recommended preburst numeric comparison uses
+the separate public display depth as an explicit input; the script does not
+claim a fresh site package.
+
+### Actual validation
+
+Linux Python 3.12.16, same Ruff 0.16.6, Pyright 1.1.414, pytest 9.2.0,
+build 1.6.1; PyTUFLOW 1.3.1 exact wheel SHA in fixture README. In an isolated
+local validation import path (dev tools and required upstream import
+dependencies, no repository dependency edits), ran from repo root:
+- `python -m ruff format --check .`, `python -m ruff check .`: pass
+  (initial ambiguous multiplication-sign comment corrected).
+- `python -m pyright`: zero errors/warnings/information.
+- `python -m pytest`: **46 passed**, 21 new + 24 earlier scoped + baseline;
+  one preinstalled anyio plugin deprecation warning. No skipped tests.
+- `python -m build --no-isolation`: sdist and wheel built successfully.
+- `PYTHONPATH=../validation-deps:../ryan:src python tests/fixtures/rainfall-inputs/replay_ancillary_reference.py ../public-arr-full.json ../ryan/tests/functions/hydrology/fixtures/arr_cached <new-output.json>`:
+  actual pinned wheel, no native model. Two independent runs byte-identical;
+  input `public-arr-full.json` is exact original retained results(2).json.
+- `PYTHONPATH=../validation-deps:../ryan:src python tests/fixtures/rainfall-inputs/replay_native_reference.py ../native-ref <new-output.json>`:
+  all three exact depth comparisons and four malformed response rejections;
+  output equals earlier manifest. `git diff --check`: pass.
+
+**Acceptance status:** bounded ancillary API and reference evidence ready for
+Ryan's review; still no production project package. Unversioned losses and
+region data cannot be promoted from reference to verified site status; get
+authorised versioned WA captures for applicable region, validated TP ZIPs,
+climate factors and independent holdouts. #370 WA data delivery, #369
+provider questions, MAR climatology/aggregation and historical ARR87
+archive/legacy regional method inputs remain external gates. Engineering
+adoption of losses, preburst, ARF, climate and regional source selection,
+and hosted CI/owner approval, all still outstanding. Keep PR #13 draft and
+issue #9 open; no merge, promotion or changes to PR #5.
