@@ -325,27 +325,109 @@ def trace_sheet(data: bytes, catchments: list[Row], index: dict[tuple[str, str, 
     )
 
 
-def summary(ids: list[str], index: dict[tuple[str, str, int], tuple[int, Row]], *, rffe: bool) -> Sheet:
+METHOD_LABELS = {
+    METHODS[0]: "Flavell (2000)",
+    METHODS[1]: "Flavell (2006)",
+    METHODS[2]: "RFFE",
+    COMPARISON: "RFFP max (diagnostic)",
+}
+
+# Explicit display labels, without changing the source status codes.
+STATUS_LABELS = {
+    "CALCULATED_REVIEW": "Calculated; review",
+    "EXTRAPOLATED_REVIEW": "Extrapolated; review",
+    "EXTERNAL_RESULT_REVIEW": "Imported; review",
+    "DIAGNOSTIC_REVIEW": "Diagnostic only",
+    "MISSING_INPUT": "Missing input",
+    "INVALID_INPUT": "Invalid input",
+    "INVALID_RESULT": "Invalid result",
+    "INVALID_NUMERIC_RESULT": "Invalid numeric result",
+    "UNSUITABLE_REGION": "Unsuitable region",
+    "UNSUITABLE_SLOPE": "Unsuitable slope",
+    "OUTSIDE_SAMPLE": "Outside sample",
+    "OUTSIDE_FACTOR_TABLE": "Outside factor table",
+    "NON_MONOTONIC": "Non-monotonic results",
+    "RFFE_INPUT_UNAVAILABLE": "RFFE input unavailable",
+    "RFFE_NOT_IMPORTED": "RFFE not imported",
+    "UNAVAILABLE": "Unavailable",
+    "READY_FOR_REVIEW": "Ready for review",
+}
+
+
+def summary_review(values: tuple[Cell, ...], statuses: tuple[str, ...], warning: bool) -> str:
+    """Compact diagnostic coverage; no engineering conclusion or substitution."""
+    available = sum(v is not None for v in values)
+    labels = list(dict.fromkeys(STATUS_LABELS.get(status, status) for status in statuses))
+    if available == len(values):
+        summary_text = "; ".join(labels)
+    elif available == 0:
+        summary_text = "No results: " + "; ".join(labels)
+    else:
+        summary_text = f"{available}/{len(values)} available: " + "; ".join(labels)
+    if warning:
+        summary_text += "; see warnings"
+    return summary_text
+
+
+def summary(
+    ids: list[str],
+    index: dict[tuple[str, str, int], tuple[int, Row]],
+    *,
+    rffe: bool,
+    comparison: Sheet | None = None,
+) -> Sheet:
     events = AEPS if rffe else ARIS
     methods = METHODS[2:] if rffe else METHODS[:2]
     output: list[tuple[Cell, ...]] = []
+    comp_index: dict[tuple[Cell, Cell], dict[str, Cell]] = {}
+    if comparison is not None:
+        for record in comparison.rows:
+            data = dict(zip(comparison.columns, record, strict=True))
+            comp_index[data["catchment_id"], data["source_ari_years"]] = data
     for cid in ids:
         for method in methods:
             children = [index[cid, method, e] for e in events]
             values = tuple(flow_number(row, "flow_m3s") for _, row in children)
             statuses = tuple(row["status"] for _, row in children)
-            output.append((cid, method, *values, *statuses, ", ".join(str(n) for n, _ in children)))
+            output.append(
+                (
+                    cid,
+                    method,
+                    *values,
+                    summary_review(values, statuses, any(row["warnings"] for _, row in children)),
+                    *statuses,
+                    "Flows",
+                    ", ".join(str(n) for n, _ in children),
+                )
+            )
+        if comparison is not None:
+            comparisons = [comp_index[cid, e] for e in events]
+            values = tuple(row["combined_flow_m3s"] for row in comparisons)
+            statuses = tuple(str(row["comparison_status"]) for row in comparisons)
+            output.append(
+                (
+                    cid,
+                    COMPARISON,
+                    *values,
+                    summary_review(values, statuses, True),
+                    *statuses,
+                    "Optional RFFP Max",
+                    ", ".join(str(row["source_csv_record"]) for row in comparisons),
+                )
+            )
     suffix = "annual_AEP_pct" if rffe else "source_ARI_yr"
     return tab(
         "RFFE Summary" if rffe else "Flavell Summary",
-        "Annual AEP %, external results only. Blank = unavailable; bounds and reasons in Flows."
+        "Annual AEP (%). Peak flow (m³/s). Review only. Blank = unavailable. Expand + for audit details."
         if rffe
-        else "Partial-series source ARI years, NOT exact annual AEP. Converted AEP in Flows. Blank = unavailable; see event statuses.",
+        else "Source ARI (years), NOT exact annual AEP. Peak flow (m³/s). Review only. Blank = unavailable. RFFP max is diagnostic only. Expand + for audit.",
         (
             "catchment_id",
             "method",
             *(f"Q_{e}_{suffix}_m3s" for e in events),
+            "summary_review",
             *(f"status_{e}_{suffix}" for e in events),
+            "source_table",
             "flow_csv_records",
         ),
         output,
@@ -490,10 +572,20 @@ def prepare(source: Path, comparison: Path | None = None) -> Report:
     catch_numeric = {f for f in CATCHMENT_FIELDS if f.endswith(("_km2", "_deg", "_km", "_m_per_km", "_mm"))}
     notes: list[tuple[Cell, ...]] = [
         ("Engineering status", REPORT_STATUS),
-        ("Input run", SOURCE_STATUS),
+        (
+            "Start here",
+            "Flavell Summary and RFFE Summary show peak flows and one review column. Catchments lists core input attributes.",
+        ),
         ("Probability basis", "Flavell source ARI and RFFE annual AEP are not exact equivalents."),
-        ("Missing values", "Blank numeric cells mean unavailable, not zero. See status/reason in Flows."),
-        ("Traceability", "CSV record numbers are one-based, header excluded; JSON record numbers are one-based."),
+        ("Missing values", "Amber blank flow cells mean unavailable, not zero. See status/reason in Flows."),
+        (
+            "Audit detail",
+            "Use the + outline above grouped columns to expand original event statuses, sources and record IDs. All worksheets remain visible.",
+        ),
+        (
+            "Traceability",
+            "CSV record numbers are one-based, header excluded; JSON record numbers are one-based. Source files retain exact method and status codes.",
+        ),
         ("Authority", "Frozen CSV/JSON and source manifests are authoritative; Excel is presentation only."),
         (
             "Comparison",
@@ -508,9 +600,14 @@ def prepare(source: Path, comparison: Path | None = None) -> Report:
         ("Catchments", len(ids)),
         ("Flow rows", len(flows)),
     ]
-    notes.extend((f"Flow status: {status}", count) for status, count in sorted(counts.items()))
     notes.extend(
-        (f"Rows with warnings: {method}", sum(bool(r["warnings"]) for r in flows if r["method"] == method))
+        (f"Flow status: {STATUS_LABELS.get(status, status)}", count) for status, count in sorted(counts.items())
+    )
+    notes.extend(
+        (
+            f"Rows with warnings: {METHOD_LABELS[method]}",
+            sum(bool(r["warnings"]) for r in flows if r["method"] == method),
+        )
         for method in METHODS
     )
     sheets = [
@@ -592,14 +689,28 @@ def prepare(source: Path, comparison: Path | None = None) -> Report:
     comparison_sha = None
     if comparison is not None:
         compare, cm, comparison_sha = comparison_tab(comparison, manifest, manifest_sha, index)
-        sheets.insert(2, compare)
+        sheets[0] = summary(ids, index, rffe=False, comparison=compare)
+        sheets.insert(4, compare)
         provenance.extend(
             [
                 ("comparison_manifest.json", "/sha256", comparison_sha),
                 *(("comparison_manifest.json", key, value) for key, value in flatten(cm)),
             ]
         )
-    sheets.insert(0, tab("Review", REPORT_STATUS, ("item", "evidence_or_count"), notes))
+    # The report opens directly on the compact peak-flow table.
+    sheets.insert(2, tab("Review", REPORT_STATUS, ("item", "evidence_or_count"), notes))
+    sheets.sort(
+        key=lambda sheet: (
+            "Flavell Summary",
+            "RFFE Summary",
+            "Review",
+            "Catchments",
+            "Flows",
+            "Optional RFFP Max",
+            "Calculation Trace",
+            "RFFE Requests",
+        ).index(sheet.name)
+    )
     sheets.append(
         tab(
             "Provenance",

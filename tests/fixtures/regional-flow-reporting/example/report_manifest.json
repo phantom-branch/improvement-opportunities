@@ -1,5 +1,5 @@
 {
-  "report_version": "0.1.0-review",
+  "report_version": "0.1.1-review",
   "engineering_status": "EXPERIMENTAL \u2014 ENGINEERING REVIEW REQUIRED; NO DESIGN ACCEPTANCE",
   "source_manifest_sha256": "ac68583816bf738bd669ae06d32b78aa7537786707ca5f50c21e58dc2cb04df2",
   "source_output_hashes": {
@@ -21,12 +21,12 @@
     "RFFE_INPUT_UNAVAILABLE": 6
   },
   "sheet_data_rows": {
-    "Review": 20,
-    "Flavell Summary": 8,
+    "Flavell Summary": 12,
     "RFFE Summary": 4,
-    "Optional RFFP Max": 24,
-    "Flows": 72,
+    "Review": 21,
     "Catchments": 4,
+    "Flows": 72,
+    "Optional RFFP Max": 24,
     "Calculation Trace": 366,
     "RFFE Requests": 4,
     "Provenance": 49
@@ -34,7 +34,7 @@
   "writer": "openpyxl 3.1.5",
   "roundtrip_relative_tolerance": 1e-14,
   "outputs": {
-    "regional_flow_report.xlsx": "a06fc24236141d12331ab5c9a308c7ed96e7bea1f1181be050a68b59e34b431a"
+    "regional_flow_report.xlsx": "2c9982b5e48e7ceaa3bd505f3a4dbf304ac2cebf2305d1283e9e0c24dd71563d"
   },
   "native_excel_review": "NOT_PERFORMED"
 }

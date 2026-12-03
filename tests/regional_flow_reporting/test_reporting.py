@@ -129,6 +129,60 @@ def test_every_flow_and_summary_matches_source() -> None:
                 assert row[f"status_{event}_{suffix}"] == source["status"]
 
 
+def test_compact_summary_and_preserved_audit_fields() -> None:
+    report = prepare(RUN, COMPARISON)
+    assert [tab.name for tab in report.sheets][:4] == ["Flavell Summary", "RFFE Summary", "Review", "Catchments"]
+    summary = sheet(report, "Flavell Summary")
+    shown, visible = excel.presentation(summary)
+    assert visible == 9
+    assert excel.expected_rows(shown)[0][:visible] == (
+        "Catchment",
+        "Method",
+        "2 yr",
+        "5 yr",
+        "10 yr",
+        "20 yr",
+        "50 yr",
+        "100 yr",
+        "Review",
+    )
+    assert len(summary.rows) == 12  # Four catchments, two methods plus optional diagnostic comparison.
+    rows = records(report, "Flavell Summary")
+    optional = [r for r in rows if r["method"] == "PILBARA_RFFP_WORKBOOK_MAX"]
+    comparison = records(report, "Optional RFFP Max")
+    for row in optional:
+        assert row["source_table"] == "Optional RFFP Max"
+        pointers = [int(n) for n in row["flow_csv_records"].split(", ")]
+        for ari, pointer in zip((2, 5, 10, 20, 50, 100), pointers, strict=True):
+            source = comparison[pointer - 1]
+            assert source["catchment_id"] == row["catchment_id"]
+            assert source["source_ari_years"] == ari
+            assert row[f"Q_{ari}_source_ARI_yr_m3s"] == source["combined_flow_m3s"]
+            assert row[f"status_{ari}_source_ARI_yr"] == source["comparison_status"]
+    assert "Diagnostic only" in optional[0]["summary_review"]
+    assert "No results" in optional[-1]["summary_review"]
+    rffe, rffe_visible = excel.presentation(sheet(report, "RFFE Summary"))
+    assert excel.expected_rows(rffe)[0][:rffe_visible] == (
+        "Catchment",
+        "Method",
+        "50%",
+        "20%",
+        "10%",
+        "5%",
+        "2%",
+        "1%",
+        "Review",
+    )
+    assert "2/6 available" in records(report, "RFFE Summary")[0]["summary_review"]
+    assert all("_" not in str(h) for tab in report.sheets for h in excel.expected_rows(excel.presentation(tab)[0])[0])
+    for original in report.sheets:
+        display, _ = excel.presentation(original)
+        # Every unaltered source field (including codes and pointers) survives in the workbook model.
+        for before, after in zip(original.rows, display.rows, strict=True):
+            mapped = dict(zip(display.columns, after, strict=True))
+            assert tuple(mapped[k] for k in original.columns) == before
+
+
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [
@@ -235,6 +289,7 @@ def test_fixture_example_manifest() -> None:
     assert manifest["source_manifest_sha256"] == digest(RUN / "run_manifest.json")
     assert manifest["comparison_manifest_sha256"] == digest(COMPARISON / "comparison_manifest.json")
     assert manifest["native_excel_review"] == "NOT_PERFORMED"
+    assert manifest["report_version"] == "0.1.1-review"
 
 
 def require_writer() -> Any:
@@ -251,6 +306,31 @@ def test_workbook_roundtrip_and_repeat(tmp_path: Path) -> None:
         manifest = json.loads((path.parent / excel.MANIFEST).read_text(encoding="utf-8"))
         assert manifest["outputs"][excel.NAME] == digest(path)
         assert manifest["sheet_data_rows"]["Flows"] == 72
+        book = require_writer().load_workbook(path)
+        try:
+            assert book.active.title == "Flavell Summary"
+            ws = book["Flavell Summary"]
+            assert [ws.cell(excel.HEADER_ROW, n).value for n in range(1, 10)] == [
+                "Catchment",
+                "Method",
+                "2 yr",
+                "5 yr",
+                "10 yr",
+                "20 yr",
+                "50 yr",
+                "100 yr",
+                "Review",
+            ]
+            assert ws.cell(excel.HEADER_ROW + 1, 2).value == "Flavell (2000)"
+            assert not ws.column_dimensions["I"].hidden
+            assert ws.column_dimensions["I"].collapsed
+            assert ws.column_dimensions["J"].hidden and ws.column_dimensions["J"].outlineLevel == 1
+            assert all(tab.sheet_state == "visible" for tab in book.worksheets)
+            # The raw method code remains accessible after expanding the audit group.
+            assert ws.cell(excel.HEADER_ROW + 1, 10).value == "FLAVELL_PILBARA_2000"
+        finally:
+            book.close()
+
     assert before == {p: digest(p) for d in (RUN, COMPARISON) for p in d.iterdir()}
     excel.verify_workbook(report, FIXTURE / "example" / excel.NAME)
 

@@ -15,4 +15,4 @@ To regenerate from the pinned source tools in separate approved environments:
 3. Run PR #19 CLI (`python -m improvement_opportunities.regional_flow_comparison --run <new-run-directory> --output <new-comparison-directory>`).
 4. Run Issue #10 CLI (`python -m improvement_opportunities.regional_flow_reporting --source <new-run-directory> --comparison <new-comparison-directory> --output <new-report-directory>`).
 
-Never overwrite the fixtures. `example/` is the workbook and completed report manifest from the frozen source snapshots, written by openpyxl 3.1.5. Native Excel review remains outstanding.
+Never overwrite the fixtures. `example/` is the workbook and completed report manifest from the frozen source snapshots, written by openpyxl 3.1.5. The 0.1.1-review report layout presents nine-column flow summaries, a compact catchment table and expandable audit fields. Source run/comparison snapshots are unchanged. Native Excel review remains outstanding.
