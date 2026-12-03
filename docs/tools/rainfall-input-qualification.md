@@ -386,3 +386,89 @@ station statistic and actual pinned Ryan raster/catchment APIs on a synthetic
 fractionally covered grid. Real WA climatology and archival captures need
 authorisation, retention and comparison with the source. Neither is deemed
 acquired or engineering-qualified by this checkpoint.
+
+## Native BoM2016 point CSV handoff (follow-up)
+
+Use `rainfall_inputs.bom_point.read_bom_point_csv` on an **already retained,
+authorised, unadjusted annual** BoM IFD or All Design CSV. It delegates
+parsing to the existing public `pyrorb.bom_ifd.parse_bom_ifd_csv` API; it does
+not acquire files, implement a second CSV grammar, or calculate modern IFD
+curves. [Ryan's original Margaret River CSV replay](https://github.com/Chain-Frost/ryan-tools/blob/main/docs/work/2026-11-28-nested-frequency-storms.md#29-november-2026--original-bom-export-acceptance-and-main-reconciliation)
+already verified the reader on original IFD and all-design source files.
+Do not redistribute those privately retained sources. PyRORB uses the
+Sustainable Use License; use an approved installation, not vendored code.
+Local point playback was tested against
+[reader source a7fccac](https://github.com/Chain-Frost/pyrorb/blob/a7fccacf1b964a598680803f47dcac208789b1bf/src/pyrorb/bom_ifd.py).
+The portable package does not require PyRORB; unavailable reader fails
+explicitly. The supported reader grammar is IFD/All Design depth/intensity,
+UTF-8 with optional BOM, not standalone very-frequent/rare CSV, modified
+seasonal tables, ARR JSON, legacy ARR87 CSV or gridded rasters.
+
+For integration, construct a new context/receipt from the approved source:
+
+- `product="BoM2016"`, `source_key="BoM2016/CSV/ifd"` or
+  `"BoM2016/CSV/all_design"`, `data_version="2016"`,
+  `provider_version="BoM Design Rainfall System (2016 methodology)"`.
+  The latter identifies the source system, not a new revision just because
+  a subsequent issue date appears. Record any additional publisher
+  revision metadata separately.
+- Native rainfall unit `"mm"` or `"mm/h"`, nominal climate basis
+  `"1961-1990"`, no climate/ARF/winter factor applied, spatial basis
+  `"point"`. Independently confirm these against source metadata; the CSV
+  alone cannot prove absence of a manual alteration or datum.
+- `required.location` and `receipt.location` are the **displayed nearest
+  grid-cell centre**, not the requested location. Provide the separately
+  recorded request echo as `requested` (exact printed decimal values,
+  explicit matching geographic datum; no catchment geometry). Retain the
+  original GIS coordinate, transformation, rounding and role separately.
+  Both printed coordinate pairs are checked against the parsed CSV;
+  the centre must be on the half-offset 0.025° grid and at most 0.0125° away
+  in each coordinate. Exact half-cell ties use the independently verified
+  publisher echo, not a chosen rounding rule. If datum or source identity
+  remains uncertain, use `reference_only=True`, `location_verified=False`.
+- `issued_on` is the independently checked calendar date printed in the
+  CSV (English month name); `receipt.retrieved_on` is when original bytes
+  were actually acquired. They are not interchangeable. Keep the source
+  issue date, raw bytes/hash, receipt date, source rights, reader version,
+  and freshness policy. Repeated metadata records are rejected.
+- Event semantics: literal percent -> `AEP_percent`, literal EY -> `EY`,
+  one-in-N AEP -> exactly 100/N percent if the event interface can represent
+  it exactly (e.g. 1 in 200 -> 0.5%); duplicate probabilities after
+  this conversion fail. Never infer a legacy ARI or map 0.5 EY to
+  50% AEP, 0.2 EY to 20% AEP, or 1 EY to rounded 63.2% AEP. No interpolation
+  or silent missing-event substitution. The requested row order is preserved.
+
+```python
+from improvement_opportunities.rainfall_inputs.bom_point import read_bom_point_csv
+
+# All variables below come from the approved local capture and reviewed policy.
+result = read_bom_point_csv(
+    raw_csv,
+    receipt,
+    context,
+    events,
+    requested=request_echo,
+    issued_on=printed_date,
+    as_of=review_date,
+    max_age_days=approved_max_age,
+)
+rows = result.normalized.rows  # exact point IFD, not areal/design approval
+manifest_sha256 = result.write_manifest(new_evidence_path)
+```
+
+Use the wrapper's manifest (not just the nested normalized result) so the
+request echo, issue date and exact original labels are retained alongside
+the sampled grid cell, source SHA-256, metadata, native and normalized units,
+and reference/engineering-review status. Keep the original CSV separately;
+the manifest must remain private for confidential projects.
+
+Independent, **reference-only** WA evidence: two published Perth 2016 grid
+cells and a separate EY display, transcribed from three indexed BoM pages
+with differing issue dates. [Fixture replay](../../tests/fixtures/rainfall-inputs/README.md#perth-point-display-replay)
+checks 33 paired values using actual PyRORB on generated CSVs, not native
+exports, plus eight independent published polynomial checks. No claim of
+BoM/ARR equivalence, datum qualification, native WA mosaic coverage, horizon
+or regional classification. Only the published ordinary annual tables are
+used, not the separately displayed winter factors. No new provider request,
+private file or query is required. Ryan #369/#370 remain the gates for
+authorised original WA grids and a qualified local provider.

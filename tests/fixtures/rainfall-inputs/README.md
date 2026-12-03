@@ -163,3 +163,63 @@ geometry hashes built from each temporary file; no binary fixture or
 nondeterministic GeoPackage hash committed. Run normally, not `-O`.
 The test demonstrates raster intake/geometry weighting, not independent
 comparison against a real WA AGCD/SILO grid or GRASS delineation.
+
+## Perth point display replay
+
+[perth-bom-point-reference.json](perth-bom-point-reference.json) is a
+small **reference-only transcription** of public BoM2016 display facts
+reviewed 3 December 2026, SHA-256
+`b96339d54452a3e0e433245629c35e9d522f4103fe20b51cdecde03f3e4a4290`.
+Each exact source URL, issue date, original DMS request, rounded decimal
+request, nearest grid cell, units, selected display values and attribution
+appear in the JSON. No original exports, original retrieval date, geographic
+datum, confidential coordinate, or single simultaneous source snapshot are
+asserted. Numerical data © Commonwealth of Australia 2016, Bureau of
+Meteorology, CC BY 4.0 subject to
+[BoM conditions](https://www.bom.gov.au/copyright) and notices. Changes to
+display values must be reviewed against the provider, not regenerated from
+the implementation. Full data retrieval is outside this replay.
+
+```bash
+python tests/fixtures/rainfall-inputs/replay_perth_bom_point.py
+```
+
+Use an approved PyRORB installation providing the actual BoM reader; tested
+with source commit `a7fccacf1b964a598680803f47dcac208789b1bf`. Run normally
+(not `-O`). Temporary generated CSVs exercise its documented synthetic
+dialect, with explicit non-native marker and a subset of events (EY-only
+subset uses an all-design title **for testing**, not an assertion about
+native CSV layout). Each derived file has its own SHA-256; the original
+native acquisition remains unverified. Expected deterministic derived hashes:
+
+| Reference | Depth SHA-256 | Intensity SHA-256 |
+| --- | --- | --- |
+| North IFD | `52306798c8093903caf7945a7f9706a69377f3c97a85c051e8430f70e4b3160d` | `389c0b809768a192b5970db8d9d9795a6def8d9d32f6498a1a4cc7df4bd2c68f` |
+| South IFD | `becbc4dcf6dbe00dcd0e3275445d4411f0bafe79cf4e788498c85b78b55e9e9a` | `23fa69964f241008e44bba5fdc3a5d7987c1104cd0b8d8f9db53d23830a2693b` |
+| South EY | `58de85f322dad0c61b8df4ad53d384edb373759ce94802e7a990b0434ae90f5c` | `22ce4987a60fcc2f17a0e7da7c01e66fa9ff24cb5f4c0bcb134567597d83048d` |
+
+Compare every parsed event and original label and units, all 33 pairs of
+independently displayed depths/intensities. Convert normalized intensity
+to depth against independent Decimal arithmetic within 1e-10 mm (float
+representation). For rounded display comparisons, the allowed absolute
+depth discrepancy is half the least printed depth digit plus duration in
+hours times half the least printed intensity digit, not a fitted tolerance.
+Largest observed residual = 0.384 mm; maximum rounding-budget fraction
+0.705882. Check eight 1% events against published BoM2016 natural-log
+duration-in-minutes coefficients, using the official
+[help formula](https://www.bom.gov.au/water/designRainfalls/revised-ifd/?content=help).
+For the log polynomial, bound coefficient rounding by
+sum(half last coefficient digit × |ln(minutes)|^i), then exponentiate
+the lower/upper log bounds; the displayed depth and duration-converted
+intensity uncertainty intervals must each intersect that interval.
+50-digit Decimal is used only for independent replay, not production
+rainfall calculation. No reverse-fit of coefficients or interpolation.
+Different north/south 24-hour 1% depths (139 and 138 mm) verify why the
+cell identity matters, and south 24-hour 0.5 EY/0.2 EY (62.1/74.4 mm)
+must not substitute for south 50%/20% AEP (56.0/72.9 mm). The EY display
+has a separate issue date; this is reference evidence, not a joint
+source capture.
+
+The original BoM CSV intake was separately qualified in Ryan's
+[Margaret River replay](https://github.com/Chain-Frost/ryan-tools/blob/main/docs/work/2026-11-28-nested-frequency-storms.md#29-november-2026--original-bom-export-acceptance-and-main-reconciliation);
+no private original file was accessed, copied or republished here.

@@ -272,3 +272,88 @@ WA grids/region products, (2) method-specific legacy MAR period and ARR87
 raw inputs, (3) authorised independent real WA holdouts, including
 location/version-qualified ancillary layers, (4) owner approval.
 Keep #9 open and #13 draft. Do not merge, promote or modify unrelated PRs.
+
+## 3 December 2026 — BoM point CSV and Perth holdout checkpoint (PR #13)
+
+Continue from draft head `4a3531d274e307a324c89441a1f20dd1bd4310e2`
+(hosted Windows Python 3.11 run 47051432426 passed). Main remained
+`2df01c8a1a97341e50eb3283ca559bf3ada18cee`; reviewed other open PRs
+#3/#5/#11/#12/#14/#16, no path overlap. #5 remained at
+`cf0d2c33d722a2b35d146565d16908239f6b4159`. #370 still draft plan at
+`bfa41c8f1dd1b327f24f0757b159c4dd1ab6a7cc`; #369 awaits provider response
+or scheduled review (12 December). Do not make further acquisition requests,
+retry or bypass restrictions ahead of approved bounded plan. No new service
+data request or confidential data transmitted; only already indexed public
+BoM display references reviewed. Changes only within assigned rainfall
+input source, tests, fixtures, usage and work record.
+
+Reviewed actual [PyRORB parser](https://github.com/Chain-Frost/pyrorb/blob/a7fccacf1b964a598680803f47dcac208789b1bf/src/pyrorb/bom_ifd.py)
+(Sustainable Use License) and Ryan `nested_storm_sources.read_bom_source`
+delegation to the same reader. Existing [original Margaret River evidence](https://github.com/Chain-Frost/ryan-tools/blob/575409ad2a3f0be69ebdd052b54b8fd4aeec2480/docs/work/2026-11-28-nested-frequency-storms.md#29-november-2026--original-bom-export-acceptance-and-main-reconciliation):
+original owner-supplied November 11 IFD and all-design BoM CSVs, 29 durations
+× 7/18 labels, 203 common cells equal, original SHA-256 values recorded
+there. The original private data are not available in this checkout and are
+not necessary for this public reference replay. No original files accessed
+or redistributed. PyRORB remains the reader owner. No copied code, new
+dependency, new CSV grammar, interpolation, or winter factor calculation.
+
+Added `bom_point.read_bom_point_csv`: verify receipt bytes; invoke actual
+PyRORB parser; validate native IFD/all-design title and unit, exact expected
+source issue date, unique mandatory metadata records, request and actual
+nearest half-offset 0.025° cell echoes. Provider-reported cell determines
+tie identity; no general tie rule inferred. Retain requested position
+separately from sampled cell. Reject ARI, absent event, inconsistent
+coordinates/units, duplicate normalized events, stale receipt and
+unqualified datum in normal mode; preserve exact EY vs AEP and exact
+one-in-N percentages, original probability labels aligned to caller's
+event order. Structured manifest is exclusive-create, reproducible and
+includes issue date and both coordinates. CSV cannot prove datum,
+unmodified annual basis or acquisition date; operator must verify these.
+Raw and normalized values are not design approval.
+
+### Independent WA reference evidence
+
+Three already indexed public BoM pages give two adjacent Perth grid-cell
+centres and separate EY tables. Use **transcribed public display facts**
+only, no native exports or fresh retrieval timestamp. See
+[fixture provenance and replay](../../tests/fixtures/rainfall-inputs/README.md#perth-point-display-replay).
+All runs flagged reference-only, unknown source datum, original dates
+unverified; displayed issue dates known. Three pages are not a single
+source snapshot.
+
+| Source | Sampling/result |
+| --- | --- |
+| Perth north, issued 31 October 2026 | Request 31°57′00″S, 115°51′46″E; centre (-31.9375, 115.8625); 24 h/1% AEP 139 mm. |
+| Perth south, issued 24 November 2026 | Request 31°57′02″S, same longitude; centre (-31.9625, 115.8625); 24 h/1% AEP 138 mm. |
+| Perth south EY, issued 20 November 2026 | Same south centre, 24 h 0.5/0.2 EY = 62.1/74.4 mm; south IFD 50/20% AEP = 56.0/72.9 mm. Different native event definitions; no substitution. |
+| Actual PyRORB parser | Six generated, labelled derived CSVs, 66 values in 33 paired events, all exact source-decimal value and label comparisons pass. Original source display rounding intervals overlap for every pair; max residual 0.384 mm, max rounding-budget fraction 0.705882. Eight 1% independent coefficient calculations using BoM's published log-depth equation and coefficient/display rounding intervals all pass. |
+
+Native source provenance and minimum data requirements for future original
+capture are documented in [usage](../tools/rainfall-input-qualification.md#native-bom2016-point-csv-handoff-follow-up).
+This is point-value/metadata normalization evidence only; not WA grid
+coverage, real catchment input, source retrieval or current ARR parity.
+
+### Verification
+
+Linux Python 3.12.16, Ruff 0.16.6, Pyright 1.1.414, pytest 9.2.0,
+build 1.6.1. With `PYTHONPATH=../validation-deps:../pyrorb-ref/src:../ryan:src`
+and actual PyRORB commit above, local `python -m ruff format --check .`,
+`python -m ruff check .`, `python -m pyright` (0/0/0),
+`python -m pytest` (**76 passed**, 16 additional),
+`python -m build --no-isolation` (sdist/wheel),
+`python tests/fixtures/rainfall-inputs/replay_perth_bom_point.py`
+all passed. From the pinned PyRORB checkout,
+`PYTHONPATH=../validation-deps:src python -m pytest tests/test_bom_ifd.py -q`
+**41 passed** (existing upstream tests). Initial test expectation on
+requested event ordering and lint/typing mistakes were corrected; no
+reference assertion weakened. Both suites emitted the preinstalled
+AnyIO pytest deprecation warning. No native solver or private WA file
+replay performed.
+
+**Completion:** bounded offline point CSV integration and real WA public
+reference comparisons ready for Ryan's review; not yet production
+acquisition. Outstanding: approved provider conventions/datum/terms,
+native WA grid and region products, authorised original WA point/catchment
+holdout files and location-qualified ancillary data, method-specific
+ARR87 master inputs and suitable MAR reference period/source, and Ryan's
+acceptance. Keep #9 open, #13 draft, #5 untouched. Do not merge or promote.
