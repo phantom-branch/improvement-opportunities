@@ -357,3 +357,104 @@ native WA grid and region products, authorised original WA point/catchment
 holdout files and location-qualified ancillary data, method-specific
 ARR87 master inputs and suitable MAR reference period/source, and Ryan's
 acceptance. Keep #9 open, #13 draft, #5 untouched. Do not merge or promote.
+
+## 3 December 2026 — bounded native catchment grid handoff (PR #13)
+
+Resume from exact draft head `54a9a08cb10e3ad6424380d85d73ad8f18626731`
+(hosted Windows Python 3.11 run 47053508066 passed). Main unchanged
+`2df01c8a1a97341e50eb3283ca559bf3ada18cee`; inspected other open PRs
+#3/#5/#11/#12/#14/#16/#19/#20 and their actual changed paths. None overlaps
+the owned rainfall-input paths. #5 remains at
+`cf0d2c33d722a2b35d146565d16908239f6b4159`. Keep independent draft #13,
+no shared config, upstream or competing task edits.
+
+Ryan #370 is now draft head `29e526f6e133885ebead8ced5420b65ff167ac6a`:
+validated ABS GDA94 boundary and 60 planned tiles, but BoM portal returned
+HTTP 403 before extent submission, 2026-12-03 13:04:55 UTC. No WA rainfall
+downloads. #369 [checkpoint](https://github.com/Chain-Frost/ryan-tools/issues/369#issuecomment-7379395982)
+keeps datum, raw rounding, sampling, region and provider approval open.
+Do not repeat requests or bypass restrictions; WA-wide formats and
+official ARR region geometry remain upstream gates. Read Ryan Tools actual
+main `575409ad2a3f0be69ebdd052b54b8fd4aeec2480` and its
+`spatial_ifd_rasters.read_reference_raster`,
+`spatial_ifd_catchments.read_catchment_polygon/catchment_weights`,
+`CatchmentWeights.mean_depth`, `SpatialIFDGrid` and native tests.
+The existing reader handles native depth raster interpretation and the
+existing weight calculation handles full polygon intersections and
+ellipsoidal area closure. Ryan Tools SUL: invoke approved installation,
+no source copied or runtime requirement added. The native catchment
+handoff is the small missing consumer contract, not a statewide
+collector, mosaic builder, replacement GIS or rainfall processing method.
+
+Added `bom_grid.read_bom_catchment_grids` on one retained original
+native extent with exact events. Based on official
+[BoM grid filename/units and event catalogue](https://www.bom.gov.au/water/designRainfalls/revised-ifd/?content=help),
+support 29 standard durations and ten exact annual AEP columns;
+deliberately exclude rounded EY/ARI aliases. Original known projection
+member hash required, actual GDA94 0.025° half-offset grid registration,
+exact common grid, original event member name, units and NoData, single
+full closed named polygon feature and exact geometry hash. Consider a
+different projection/format or mixed/partial tile set unqualified; no
+guessing or relabelling. Record the reviewed capture ID, compatible
+receipt dates/provenance and raw/geometry/projection hashes; verify again
+after reading. Same dates or correct filenames are not proof of capture
+authenticity. Missing/extra/duplicate event, mixed capture metadata,
+stale or wrong source, wrong datum/grid, altered source, auxiliary files
+and incomplete coverage fail; NoData outside weighted polygon allowed.
+Reference-only for unknown retrieval date. Output is area-weighted mean
+of native **point rainfall depths**, not true areal IFD, climate-adjusted,
+ARF-adjusted, winter factored or adopted design rainfall.
+
+### Independent actual source and geometry replay
+
+Pinned test-data `b7fca6986abb870564452c6ed8f886461e2e8a10`, original
+public BoM ASCII bytes, original projection and original service-returned
+GDA94 Geofabric V3.3 HydroID 26775986 (not WA and not project geometry).
+Hash-checked Ryan upstream independent Albers summary, original source
+member inventory. Three selected means and full 250 distinct common
+annual-AEP event files compared against the independent upstream mean
+column (25 durations x ten AEPs); 250/250 within the preregistered Ryan
+1e-6 relative numerical criterion; max absolute error 1.38111317938e-7 mm.
+No new BoM/ARR parity tolerance or live access. No fabricated acquisition
+date; source received December 1, exact original acquisition unknown.
+
+| Event | Actual catchment mean point depth (mm) | Independent mean (mm) |
+|---|---:|---:|
+| 60 min / 1% | 74.305573397975 | 74.305573399765 |
+| 120 min / 1% | 94.308098332596 | 94.308098334893 |
+| 60 min / 10% | 48.886710913898 | 48.886710915212 |
+
+Five positive-weight cells; whole/covered catchment areas
+7,167,168.173389 / 7,167,168.172926 m², independent whole
+7,167,168.17373 m². Three-event derived manifest SHA-256
+`7029fa3f90bb2f7d2c5e0fe3b48278ea9e8b5467f57b300c855392b309485dca`;
+two local executions byte-identical. Physical synthetic rectangle covers
+one full west native cell and half east, same latitude band; independent
+2:1 area ratio gives 40/80 mm, 40/40 mm/h. Actual reader ignores southern
+zero-weight NoData and rejects five rehashed invalid input variants:
+intersected NoData, mismatched native registration, off-grid centre,
+wrong spacing, incomplete polygon coverage. No confidential data.
+
+### Validation
+
+Linux Python 3.12.16, pytest 9.2.0, Ruff 0.16.6, Pyright 1.1.414,
+build 1.6.1. Optional native GIS environment: NumPy 2.5.5, Rasterio 1.5.2,
+Fiona 1.10.1, Shapely 2.2.0, PyProj 3.8.0. From checkout with
+`PYTHONPATH=../validation-deps:src`: Ruff format check/lint, strict Pyright
+(0 errors/warnings), all **93 portable tests** (17 new, none skipped),
+sdist and wheel build passed. In actual optional upstream environment
+`PYTHONPATH=../validation-deps:../ryan:src PROJ_NETWORK=OFF`, run
+`python tests/fixtures/rainfall-inputs/replay_bom_catchment_grids.py <fixture-root> <new-output.json> <pinned-upstream-summary.csv>`,
+pass including 250 comparisons and all defect probes. Corrected one lint
+comment finding and reran complete checks; preinstalled AnyIO plugin emitted
+a deprecation warning. No new native RORB/TUFLOW modelling, provider
+queries, live or original WA catchment intake performed.
+
+[Usage](../tools/rainfall-input-qualification.md#native-bom2016-catchment-mean-point-depths-offline-grid-handoff)
+and [reference replay](../../tests/fixtures/rainfall-inputs/README.md#native-catchment-grid-replay)
+record precise source/licence, limitations and interface. No shared
+schema change. Ready for bounded review, not production acceptance.
+Remaining actual WA acquisition/provider datum/permission/regions and
+method-specific legacy/MAR and ancillary adoption, private authorised
+catchment review and Ryan's approval. Keep #9 open and #13 draft; no
+modification to #5, no merge or promotion.

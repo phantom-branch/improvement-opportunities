@@ -223,3 +223,48 @@ source capture.
 The original BoM CSV intake was separately qualified in Ryan's
 [Margaret River replay](https://github.com/Chain-Frost/ryan-tools/blob/main/docs/work/2026-11-28-nested-frequency-storms.md#29-november-2026--original-bom-export-acceptance-and-main-reconciliation);
 no private original file was accessed, copied or republished here.
+
+## Native catchment grid replay
+
+`replay_bom_catchment_grids.py` consumes the same pinned original NSW
+reference dataset as the earlier point replay; add the original common
+projection member `bom2016/IFD2016_projection _epsg4283.prj` and original
+`catchment-26775986/ahgf-26775986-gda94.json`. The latter is intact public
+Geofabric V3.3 HydroID 26775986, service-returned GDA94, original geometry
+SHA-256 `8c377b295735cdce5c5955b3f5df459d35d9f80a19da876d6fe5ceb726e65907`;
+© Commonwealth of Australia (BoM) 2022, CC BY 4.0. See upstream
+[reference source and geometry record](https://github.com/Chain-Frost/ryan-tools-test-data/tree/b7fca6986abb870564452c6ed8f886461e2e8a10/hydrology/spatial-ifd-nsw-2026-12-01).
+Original BoM grid hashes are checked, acquisition date unknown, received
+1 December 2026; no new source requests. Reference mode required.
+
+```bash
+python tests/fixtures/rainfall-inputs/replay_bom_catchment_grids.py <fixture-root> <new-manifest.json> <pinned-ryan-native-event-summary.csv>
+```
+
+The optional last argument enables the full 250-member batch (25 common
+durations x ten supported explicit annual AEPs) compared to the independent
+Australian Albers area results in Ryan #351's
+[native-event-summary.csv](https://github.com/Chain-Frost/ryan-tools/blob/575409ad2a3f0be69ebdd052b54b8fd4aeec2480/docs/work/evidence/spatial-ifd/native-event-summary.csv)
+(SHA-256 `c647d61d928f6ecb77324c9a58aae779288cc7ef9710e305a97f65414e5c94b9`).
+The pinned member manifest establishes original raw hashes for all 250.
+No new numerical tolerance: use upstream 1e-6 relative mean and area
+criterion, accounting for independent geographic area method and raster
+float representation. The three-event replay compares the same published
+independent results; full and covered areas 7,167,168.173389 and
+7,167,168.172926 m², five contributing cells. Full 250-member max absolute
+error 1.38111317938e-7 mm. No repeat ARR/BoM provider equivalence claim.
+The three-event derived [manifest](native-catchment-manifest.json) SHA-256
+`7029fa3f90bb2f7d2c5e0fe3b48278ea9e8b5467f57b300c855392b309485dca`.
+Two local replays byte-identical; floating representation on other GIS
+versions may vary within the indicated numerical criterion.
+
+Actual synthetic GIS replay uses only temporary original-format invented
+2x2 grids, one full western plus half eastern cell in the same latitude
+band, so independent area ratio 2:1 implies 40 and 80 mm at 60/120 min
+(and 40 mm/h in both cases). NoData outside polygon excluded. Intersected
+NoData, different registration, off-native grid anchor, wrong cell size
+and incomplete polygon coverage rejected. Run with PROJ_NETWORK=OFF and
+approved pinned Ryan/GIS installation, not Python -O. Portable CI exercises
+the handoff contracts with a reader-boundary double; native replay separately
+exercises the actual source readers. Do not redistribute original archives
+or private geometry; this example contains only public derived evidence.

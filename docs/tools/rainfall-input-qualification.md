@@ -472,3 +472,100 @@ or regional classification. Only the published ordinary annual tables are
 used, not the separately displayed winter factors. No new provider request,
 private file or query is required. Ryan #369/#370 remain the gates for
 authorised original WA grids and a qualified local provider.
+
+## Native BoM2016 catchment-mean point depths (offline grid handoff)
+
+Use `rainfall_inputs.bom_grid.read_bom_catchment_grids` only for an already
+authorised and retained **single bounded extent** of original BoM2016 ASCII
+event grids. This closes the handoff from an existing capture to a
+catchment-specific table: no acquisition, cache population, mosaic, tile
+selection, grid interpolation, reprojection or new numerical algorithm.
+Existing Ryan Tools #351 raster reader, polygon loader, ellipsoidal
+intersection weights and weighted depth are the actual consumers. Use an
+approved installation (Sustainable Use License); not a vendored copy.
+
+Contract:
+
+- Select the exact original unadjusted annual depth members using the
+  [BoM source naming convention](https://www.bom.gov.au/water/designRainfalls/revised-ifd/?content=help):
+  `catchment_depth_<minutes>min_<AEP code>aep.txt.asc`. Supported are the
+  29 standard minutes and ten explicit annual AEP percentages
+  50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05. The native codes are the
+  exact percentage times 1000 with leading zeros. The very frequent/EY
+  and historical ARI label families are deliberately excluded; e.g.
+  the 39347 code is not admitted as 39.35% AEP or 2-year ARR1987 rainfall.
+  No duration/event substitution. Retain original archives/member inventory,
+  metadata and acquisition date; filenames alone cannot authenticate content.
+- The original common GDA94 projection member must match SHA-256
+  `2a908cb3e9616f9597a64dfb1b9726ed597b3c33eee8e1e7b633a8088c3d3202`
+  from the accepted source fixture. Alternative projections or a changed
+  definition require separate qualification rather than relabelling.
+  Grids must be native AAIGrid, one band, 0.025° half-offset centres,
+  GDA94, -9999 NoData, no packing or inconsistent units and exact common
+  registration. All raw members independently hash-checked.
+- Provide one closed GeoPackage with one full upstream polygon feature
+  (possibly multipart) in the named GDA94 layer. The original public
+  Esri JSON example is permitted only in reference mode. Record the
+  exact geometry file hash, layer and provenance (including Issue #7
+  reviewed output identity, transformation and derivation of original
+  geometry where applicable). Do not use a clipped flood-model footprint,
+  union of unrelated subcatchments, arbitrary bound or a point as area.
+  Catchment location coordinates are a declared anchor only; polygon
+  intersections determine sampling. Inputs must be self-contained,
+  no sidecars or pending transactions.
+- For each requested event provide `NativeGridSource(event, path, receipt)`.
+  Each receipt has dataset `IFD`, source key
+  `BoM2016/ASCII/point-depth`, data version `2016`, provider version
+  `BoM Design Rainfall System (2016 methodology)`, units `mm` and the
+  same exact catchment location/hash. Select one reviewed acquisition
+  set with a nonempty `capture_id`; all source receipt and retrieval
+  dates must match. Equal dates and operator-assigned identifier alone
+  cannot prove a common capture set. Unknown acquisition dates mean
+  reference-only, not a refreshed source. Source and geometry hashes
+  are rechecked after the read.
+- Context must be BoM2016, nominal 1961–1990, not climate-adjusted,
+  spatial basis `catchment_mean_point_depth`. No ARF is applied.
+  Ryan weights require complete catchment coverage and area closure;
+  any contributing NoData fails, not a mean over the remaining footprint.
+  Zero-weight NoData outside the catchment is ignored. The event mean
+  is the area-weighted average of **point** depths, not true areal IFD.
+  Review the correct method of ARF and climate application separately;
+  do not infer that this is a catchment design-storm rainfall or that
+  downstream ARF is necessarily applicable.
+
+```python
+from improvement_opportunities.rainfall_inputs.bom_grid import read_bom_catchment_grids
+
+# Construct these objects from existing approved, locally retained files.
+result = read_bom_catchment_grids(
+    sources,
+    context,
+    events,
+    capture_id=reviewed_capture_id,
+    projection_path=original_projection,
+    geometry_path=reviewed_polygon,
+    geometry_layer=layer_name,
+    geometry_provenance=reviewed_geometry_record,
+    as_of=review_date,
+    max_age_days=approved_max_age,
+)
+rows = result.rows
+manifest_hash = result.write_manifest(new_evidence_path)
+```
+
+The new exclusive-create manifest records the exact grid registration,
+original projection hash, geometry layer/hash/provenance, full and covered
+area, number of contributing cells, each original filename and receipt,
+depth and intensity, status, dates and policy. No raw catchment file or
+coordinates are sent anywhere. Private manifests are not anonymised;
+keep them local and do not commit them.
+
+The [native catchment replay](../../tests/fixtures/rainfall-inputs/README.md#native-catchment-grid-replay)
+demonstrates actual retained original NSW files and public Geofabric
+geometry, plus synthetic fractional-cell and invalid-source tests. It is
+not new provider acceptance or a real WA catchment. Ryan #370 has validated
+WA boundary and tile planning but received HTTP 403 before a BoM extent
+submission; no WA rainfall grids acquired. Do not retry or bypass. Future
+#370 delivery format/region data and original WA holdout remain a separate
+qualification gate. Do not add a mosaic reader or classify ARR regions
+using the ABS state boundary.
