@@ -186,3 +186,89 @@ archive/legacy regional method inputs remain external gates. Engineering
 adoption of losses, preburst, ARF, climate and regional source selection,
 and hosted CI/owner approval, all still outstanding. Keep PR #13 draft and
 issue #9 open; no merge, promotion or changes to PR #5.
+
+## 3 December 2026 — legacy ARR87 and MAR checkpoint (PR #13)
+
+Continue within assigned #9 and existing PR #13 from
+`3b5fcac8eca917906296f750893f25775cd19fe4` (previous exact-head hosted CI
+passed, run 47049193760). Independent main `2df01c8a1a97341e50eb3283ca559bf3ada18cee`;
+reviewed open #3/#5/#11/#12/#14/#16, no owned path overlap. PR #5 remains
+`cf0d2c33d722a2b35d146565d16908239f6b4159`. Ryan main still
+`575409ad2a3f0be69ebdd052b54b8fd4aeec2480`; #370 still draft,
+`bfa41c8f1dd1b327f24f0757b159c4dd1ab6a7cc`; #369 access/datum questions
+unresolved. No shared files, method PRs or statewide code edited.
+
+### Source and reuse decisions
+
+- BoM non-Flash CDIRSWebBasic form reachable, requires conditions and
+  coordinate-caveat acknowledgement, linked caveat inaccessible in this
+  environment. No submission or new data request; native response, datum
+  and access terms remain unverified. Official help describes exact nearest
+  0.025° grid identity, standard ARIs and coefficient formula. No same API
+  found in reviewed Ryan/PyTUFLOW source; deliberately small published
+  polynomial evaluation, not regeneration of ARR87 curves or flow
+  equations. Raw master chart values are six 2/50-year ARI × 1/12/72 h
+  intensities, plus skew and F2/F50, never modern IFD substitutes. Confirm
+  original method-specific parameters with Issue #8.
+- BoM AGCD annual climatological product (1991–2020) and older documented
+  climatology periods; separate supply/redistribution restrictions in
+  source metadata. No authorised original annual grid obtained. Public
+  BoM station 012046 display reviewed; CSV link returned inaccessible,
+  station data are reference-only, not parsed original CSV. Display gave
+  236.4 mm annual mean, 116 equivalent years (not complete years) and
+  available record 1898–2020. Other cached displays can differ. Do not use as
+  WA catchment MAR. SILO documented national monthly NetCDF path is a
+  prospective approved alternative, not equivalent source or downloaded
+  data; record complete calendar-year totals, then mean; do not copy
+  monthly-mean/upper-bound error from illustrative example.
+- Reviewed actual Ryan `spatial_ifd_rasters.read_reference_raster`,
+  `spatial_ifd_catchments.read_catchment_polygon` and `catchment_weights`.
+  Reuse for one bounded self-contained, unpacked local annual-mean GeoTIFF
+  and named GPKG layer (10,000-cell limit, strict coverage); NumPy weighted
+  mean of annual raster values, no IFD or separate GIS algorithm. Source
+  extraction and clipping with established tools, original raw hashes,
+  source period, units, transformation and geometry evidence retained
+  separately. Preserve all explicit restrictions (including positive
+  pixels of upstream IFD raster reader). No licence assumption or new
+  cataloguing of statewide rasters.
+
+### Behaviour and independent evidence
+
+| Check | Expected and actual |
+| --- | --- |
+| ARR87 Bathurst published 6 min 100-year evaluation | Printed 181.908588514 mm/h, 182 rounded; actual 181.908588514, half final printed digit tolerance. Normalized depth retained; no datum or live claim. |
+| Legacy handoff | Same point datum and unambiguous nearest 0.025° node; original source receipts, exact standard ARIs, positive finite intensity, exact six master values; missing/wrong/duplicate inputs and out-of-range durations fail. |
+| MAR station input | Source Annual = 236.4 mm/year, rounded monthly sum 236.5; exact station, period and source semantics, short-record warning, invalid units/value/year/data/hash reject. Reference-only. |
+| Real pinned Ryan GIS reader with synthetic local annual-mean raster | Analytic 2:1 weights across same-latitude fractional cells, mean (2×100+400)/3 = 200 mm/year; actual 200.000000000. Full area closure; five invalid source cases (NoData intersection, uncovered extent, wrong CRS, packed scale, wrong embedded unit) rejected. Source NoData outside polygon not included. |
+| Provenance | [Transcribed reference facts](../../tests/fixtures/rainfall-inputs/legacy-climatology-reference.json) SHA-256 `cc85249cca65dfaba3afe6c856ef470c341a4585ffac5a6f7bf646a795cfd0ca`; original provider binaries not claimed. Temporary generated raster and geometry hashed per run. No project data. |
+
+Source URLs, exact access and permitted local handoff, output contracts,
+licence/provenance and remaining limits documented in [usage](../tools/rainfall-input-qualification.md#historical-rainfall-and-mean-annual-rainfall-follow-up)
+and [fixture replay](../../tests/fixtures/rainfall-inputs/README.md#legacy-and-mar-replay).
+The earlier catalogue statements about no MAR intake or legacy coefficient
+evaluation are superseded only by this bounded offline functionality.
+
+### Validation
+
+Linux Python 3.12.16, Ruff 0.16.6, Pyright 1.1.414, pytest 9.2.0,
+build 1.6.1. Actual local GIS reader dependencies: Rasterio 1.5.2,
+Fiona 1.10.1, NumPy 2.5.5, Shapely 2.2.0, PyProj 3.8.0. These are
+local optional validation dependencies, not added to the portable package.
+Initial strict typing and lint failures corrected and rerun without weakening
+the assertions. From project root with `PYTHONPATH=../validation-deps:../ryan:src`:
+`python -m ruff format --check .`, `python -m ruff check .`,
+`python -m pyright` (0 errors/warnings/information), `python -m pytest`
+(**60 passed**, 14 additional, one preinstalled AnyIO deprecation warning),
+`python -m build --no-isolation` (sdist and wheel) passed.
+`python tests/fixtures/rainfall-inputs/replay_legacy_climatology.py`
+passed all source and GIS comparisons above. No native TUFLOW/RORB or
+real WA GIS acceptance claimed.
+
+**Completion:** saved MAR and ARR1987 input/QA contracts plus independent
+published example and actual synthetic GIS replay ready for Ryan review.
+No production acquisition/acceptance of these legacy or climatology data.
+Remaining: (1) approved original source/datum/format/terms and versioned
+WA grids/region products, (2) method-specific legacy MAR period and ARR87
+raw inputs, (3) authorised independent real WA holdouts, including
+location/version-qualified ancillary layers, (4) owner approval.
+Keep #9 open and #13 draft. Do not merge, promote or modify unrelated PRs.

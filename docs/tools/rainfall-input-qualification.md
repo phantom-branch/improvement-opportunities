@@ -31,8 +31,8 @@ existing upstream readers; other rows are handoffs or engineering inputs. Do not
 | Native BoM 2016 point IFD, depth mm / intensity mm/h, duration min, exact AEP %, original EY label | [BoM 2016 system](https://www.bom.gov.au/water/designRainfalls/revised-ifd/?year=2016), [export help](https://www.bom.gov.au/water/designRainfalls/revised-ifd/?content=help); ARR `AllIFDDatasets/BoM IFD Depths` via Ryan #351 `parse_ifd`. For BoM point CSV reuse `pyrorb.bom_ifd.read_bom_ifd_csv` via Ryan `nested_storm_sources.read_bom_source`. | Select native 1961–1990 nominal baseline; source period up to 2012. BoM system 29 standard durations 1–10,080 min, standard probabilities 12 EY to 0.05% AEP; ARR native table in reference has 25 durations (5–10,080 min) and 13 AEP columns only. Not full BoM event inventory. Preserve requested and sampled locations, actual GDA94 raster registration, units; sampled point datum unresolved (#369). |
 | Catchment spatial average of point IFD depth (mm), same event and climate basis | `spatial_ifd.collect_grids`, `spatial_ifd_rasters.read_reference_raster`, `spatial_ifd_catchments.catchment_weights`, `CatchmentWeights.mean_depth` | Prefer qualified native local rasters once available (#370). Exact grid registration, polygon CRS, fractional-area weighting, total area closure and full NoData coverage required. Mean point depth is not ARF-adjusted areal design rainfall. |
 | Current/default or alternative IFD | [ARR IFD guidance](https://data.arr-software.org/ifd_general), `BoMIFD` (default/frequently `RecIFD` in response), `AllIFDDatasets`, `CCAdjIFDDatasets`; PyTUFLOW `ArrApiResponse.ifd_table(year)`; saved JSON via Ryan `nested_storm_sources.read_arr_response` | ARR 2026v1 defaults 2030; jurisdiction may choose envelope, historical/native/current available as described in [changelog](https://data.arr-software.org/changelog). Specify product, exact table, period, SSP, jurisdiction and if adjustment applied; do not feed to legacy regional formula. Direct parser not qualified here. |
-| Mean annual rainfall, mm/year | BoM [AGCD rainfall averages](https://www.bom.gov.au/climate/maps/averages/rainfall/about.shtml), [metadata](https://www.bom.gov.au/climate/maps/averages/rainfall/metadata.shtml), [gridded climate dataset availability](https://www.bom.gov.au/climate/averages/climatology/gridded-data-info/gridded_datasets_summary.shtml); climate station statistics as alternate | No MAR option in documented ARR Data Hub API. 1991–2020 climatological grid, not legacy calibration MAR necessarily. Use separately approved station climatology or native grid, record averaging period, station record/coverage or polygon intersections and CRS. Station point is not catchment average; historical source/period adopted by regional method must be established. No MAR reader or geospatial algorithm added. |
-| Legacy ARR1987 design rainfall intensity (mm/h), ARI years, minutes | [BoM ARR87 archive tool](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/), [technical help](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/howtoIFDTool.shtml) | Original 13 standard durations 5 min–72 h, 7 frequencies 1–100 year ARI; nearest 0.025° node. Manual archival export/check while tool available; no verified automated endpoint or parser. Keep raw chart inputs (six master values, regional skew and short-duration factors) and polynomial coefficients where demanded by legacy equations, separately from current IFD. No interpolation or conversion of ARI to modern AEP in adapter. |
+| Mean annual rainfall, mm/year | BoM [AGCD rainfall averages](https://www.bom.gov.au/climate/maps/averages/rainfall/about.shtml), [metadata](https://www.bom.gov.au/climate/maps/averages/rainfall/metadata.shtml), [gridded climate dataset availability](https://www.bom.gov.au/climate/averages/climatology/gridded-data-info/gridded_datasets_summary.shtml); climate station statistics as alternate | No MAR option in documented ARR Data Hub API. 1991–2020 climatological grid, not legacy calibration MAR necessarily. Use separately approved station climatology or native grid, record averaging period, station record/coverage or polygon intersections and CRS. Station point is not catchment average; historical source/period adopted by regional method must be established. Bounded annual-mean raster intake and station handoff now provided below; no MAR acquisition or independent GIS algorithm. |
+| Legacy ARR1987 design rainfall intensity (mm/h), ARI years, minutes | [BoM ARR87 archive tool](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/), [technical help](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/howtoIFDTool.shtml) | Original 13 standard durations 5 min–72 h, 7 frequencies 1–100 year ARI; nearest 0.025° node. Manual archival export/check while tool available; no verified automated endpoint or parser. Keep raw chart inputs (six master values, regional skew and short-duration factors) and polynomial coefficients where demanded by legacy equations, separately from current IFD. Saved standard-ARI coefficients and raw master-parameter intake described below; no ARI-to-AEP conversion. |
 | Initial storm/burst loss (mm), continuing loss (mm/h) | `NewStormLosses` or jurisdiction-specific `StormLosses`, `CCAdjLosses`; `pytuflow.arr.api_client.ArrApiResponse.layer` and Ryan `rainfall_loss_workflow`, `rainfall_loss_screening`, `arr_user_climate_losses` | Capture storm versus burst definition, preburst already accounted for or not, provider/jurisdiction flags, grid/catchment aggregation and climate loss reference year; engineer decides loss method and adopted IL/CL by catchment/soil, calibration and local guidance. No assumption that regional losses are calibrated local losses. |
 | Temporal patterns | `TemporalPatterns`, `ArealTemporalPatterns`; saved point/areal TP CSVs/ZIPs via PyTUFLOW and existing screening workflow | Region IDs, pattern event ID, duration min, AEP band, timestep min, sequence increments (% or fraction), point/areal area class and all required ensemble members. Preserve original payload/ZIP and extracted files; check increments sum to 100% or 1, coverage and timestep/duration closure through existing engine. Missing areal patterns are not a point substitute. |
 | Preburst | `Preburst`, `OtherPreburst`, jurisdiction-dependent `RecPreburstTP`; existing ARR response and loss/storm workflow | Depth mm or dimensionless ratio, percentile, duration/AEP, pattern ID and source baseline. 2026v1 default uses 2030 IFD-derived preburst; do not subtract preburst twice or mix ratio/depth or baselines. Engineer selects burst vs complete storm and percentile. |
@@ -269,3 +269,120 @@ TP ensemble/area and loss adoption decisions. Confirmation of #369 and delivery
 from #370, MAR period/aggregation, ARR1987 archive inputs and independent WA
 holdouts remain outstanding. No new data requests, statewide acquisition,
 calibration, PMP methodology or engineering promotion in this follow-up.
+
+## Historical rainfall and mean annual rainfall (follow-up)
+
+This checkpoint adds `rainfall_inputs.climatology` and
+`rainfall_inputs.legacy_arr87`. These are offline **input candidates** with
+receipt checks, not regional-method or engineering adoption. The approved
+source and required period must be chosen independently before extraction.
+
+### Mean annual rainfall paths
+
+| Source | Acquisition and meaning | Qualification limits |
+| --- | --- | --- |
+| BoM [Climate Data Online](https://www.bom.gov.au/climate/data/), [station statistics](https://www.bom.gov.au/climate/cdo/about/about-stats.shtml), [rainfall definitions](https://www.bom.gov.au/climate/cdo/about/definitionsrain.shtml) | Public station ID, annual mean in mm and record statistics; obtain CSV through the station page where available. Source facts are tied to a station, record span and statistic. | The Years field is available-month equivalents divided by 12, not necessarily complete calendar years. Use the source Annual **mean**, not median, a sum of rounded monthly displays, an annual total for one year, or a station value as catchment mean. Record station moves/data quality, period and representativeness. BoM cautions about records shorter than 30 years. |
+| BoM [AGCD 1991–2020](https://www.bom.gov.au/climate/maps/averages/rainfall/about.shtml), [metadata](https://www.bom.gov.au/climate/maps/averages/rainfall/metadata.shtml) | Annual mean grid, NetCDF/Arc-ASCII; 0.05° nominal grid or 0.01° on request. | Metadata imposes separate data supply/reproduction restrictions. Obtain approved source files and rights, no public data redistribution. Metadata describes 1991–2020; older [climatology products](https://www.bom.gov.au/climate/averages/climatology/gridded-data-info/gridded_datasets_summary.shtml) list 1981–2010 and [legacy catalogue](https://www.bom.gov.au/climate/averages/climatology/gridded-data-info/gridded-info.shtml) 1961–1990; do not silently interchange periods or assume source precision. |
+| Queensland Government [SILO](https://www.longpaddock.qld.gov.au/silo/gridded-data/) | National monthly rainfall (monthly total mm), 1889 onwards; whole-year NetCDFs via publicly documented `Official/annual/monthly_rain/<year>.monthly_rain.nc` S3 path. Can acquire once nationally without sending project coordinates, subject to local rights/policy. | Distinct interpolated climate product, not native AGCD or legacy ARR calibration. Need a reviewed temporal aggregation, complete Jan–Dec totals for every included year, NoData and exact spatial grid/coverage checks. The published [illustrative Python example](https://www.longpaddock.qld.gov.au/silo/gridded-data/python/) averages monthly values and uses an exclusive upper year bound; do not use that as computing a complete annual total or inclusive period. No SILO downloader/NetCDF parser here. |
+| Historical method-specific MAR | Establish period, source geography and sampling from original regional method/calibration documentation. | Issue #8 and engineering review must determine the applicable historical parameter. No replacement by contemporary climatology, station proxy, RFFE or a generic map. |
+
+Interface:
+
+- Construct `MARContext(source_key, data_version, provider_version, source_unit,
+  first_year, last_year, period_kind, spatial_basis, location, station_id=None,
+  geometry_layer=None)`; set `required` from the approved method and
+  `actual` from source metadata. Exact equality required. The annual-mean
+  quantity in source mm or mm/year is expressed as mm/year in the result
+  (annual average of annual totals, not arbitrary temporal depths).
+  Fixed complete calendar periods cannot end in the current year.
+- `qualify_point_mar(value, receipt, raw_path, actual=..., required=...,
+  as_of=..., max_age_days=..., station_years_equivalent=...)` accepts a
+  verified declared station or grid-centre mean, verifies source receipt,
+  units, version, period, location and hash, and warns of station records
+  shorter than 30 years. The source value and metadata are read/verified
+  by the caller; no unverified CSV schema is assumed. The public
+  Leonora station example is a reference only, not a project input.
+- For a catchment, from approved original grid select a **native-cell** subset
+  covering the full delineated upstream catchment; no regridding, smoothing,
+  interpolation or mask based on centroid. Use established GDAL/QGIS
+  conversion/cropping or upstream source reader. Retain the original source
+  file, original SHA, source variable, year window, nodata/resolution/CRS,
+  units/scale/offset, exact extraction commands/settings, and derived subset
+  SHA in the project evidence and receipt assumptions. A local annual-mean
+  raster must be unpacked (scale 1, offset 0) with embedded CRS, one band,
+  positive valid pixels, square unrotated geographic GDA94/WGS84 grid,
+  no sidecars and no more than 10,000 cells (Ryan #351 bound).
+  Zero grid pixels are deliberately unsupported by the reused positive-depth
+  raster validator; do not coerce them. Point MAR can be nonnegative.
+- Prepare a closed self-contained GeoPackage with the precise delineated
+  catchment as the named layer in `MARContext.geometry_layer`, already in
+  the raster's geographic CRS; hash it in `Location.geometry_sha256`. Preserve
+  transformation and upstream delineation evidence. Call:
+  `read_mar_catchment(tif, gpkg, receipt, actual=..., required=...,
+  as_of=..., max_age_days=...)`. It reuses Ryan's
+  `read_reference_raster`, `read_catchment_polygon` and `catchment_weights`,
+  and NumPy weighted mean over physical ellipsoidal cell-intersection areas.
+  No IFD event or ARF applied. Reject uncovered extent, any intersected NoData,
+  inconsistent embedded unit, scale/offset, external dependencies or CRS.
+  NoData outside the polygon is allowed. Review actual vs covered area and
+  layer identity; the upstream area closure tolerance is 1e-6 relative.
+- Receipt dataset is `MAR`, with exact source identifiers, native annual
+  mean unit, location, source/extraction dates and hash of consumed bytes.
+  An unversioned source requires reference-only; source-neutral values need
+  operator verification rather than fabricated product releases. If raw
+  input download date is unknown, use reference-only even with a known
+  observation period. Retain the result context and receipt; do not regard
+  an old climatology period as "stale" merely because the period ended long
+  ago: freshness checks address acquisition age, method period is independent.
+
+### Historical ARR1987 source paths
+
+BoM's [legacy tool](https://www.bom.gov.au/cgi-bin/hydro/has/CDIRSWebBasic)
+was reachable as a non-Flash form on review date. It has an explicit terms
+and coordinate acknowledgement. Its original response schema, datum and
+automated access remain unqualified; no form submission was made. For an
+authorised location, locally retain the saved chart/table and displayed
+grid point, request point/datum, raw data and polynomial table where
+available. If no permitted archive is obtained, flag missing; do not
+convert a current BoM/ARR AEP into an ARR87 input.
+
+| Historical parameter | Interface |
+| --- | --- |
+| Raw six master values (ARR1987 Vol. 2) | At 2- and 50-year **ARI** for 1, 12 and 72 hours, original intensities mm/h. Source: [BoM FAQ](https://www.bom.gov.au/water/designRainfalls/ifd/ifd-faq.shtml), [BoM Perth comparison](https://www.bom.gov.au/water/designRainfalls/document/Perth_2016IFDs.pdf). Do not obtain these from fitted polynomial or switch to current IFD. |
+| Regional coefficient of skewness; F2/F50 geographical short-duration factors | Original source values including sign of skew, finite and positive factors; terminology also shown in publicly documented [Maroubra flood study Table 7](https://www.randwick.nsw.gov.au/__data/assets/pdf_file/0014/200453/2.-Maroubra-Bay-Flood-Study.pdf#page=23). Region and full underlying equation not adopted. |
+| Tabulated ARR87 intensity | Existing `normalize_ifd` context ARR1987, historical point, mm/h and native ARI years (13 standard durations). |
+| Saved coefficient table | `ARR87Curve(ari_year, coefficients)`, seven constants A through G in that order. Evaluate only selected standard ARIs 1/2/5/10/20/50/100, 5–4320 integer minutes. BoM's [published help](https://www.bom.gov.au/water/designRainfalls/ifd-arr87/howtoIFDTool.shtml) specifies ln(I) as a sixth-degree polynomial of ln(T), T in hours; evaluate by Horner then exponentiate. No extrapolation or interpolation across ARIs. Comparison against table must account for published three-significant-figure rounding; preserve unrounded coefficient result. |
+
+Use `qualify_arr87_curves(curves, receipt, raw_path, requested=...,
+events=..., required_provider_version=..., as_of=..., max_age_days=...)`
+to retain original coefficients, sampled node, requested point and exact
+normalized intensity/depth rows. Receipt dataset `ARR1987_polynomial`,
+source key `BoM ARR87 coefficients`, data version `ARR1987`, units
+`ln(mm/h) coefficients A-G; ln(hours)`. Validate original table and
+coefficient order separately; raw hash does not authenticate transcribed
+values. For a raw master set use `ARR87MasterInputs(intensities, skew, f2, f50)`
+and `qualify_arr87_master_inputs` instead. Receipt dataset
+`ARR1987_master_inputs`, source key `BoM ARR87 raw data`, data version
+`ARR1987`, units `mm/h; skew,F2,F50 dimensionless`. All six exact events
+required. The source is the raw chart inputs, not fitted curve output or
+modern ARI/AEP approximations. Both interfaces require the receipt location
+to be the sampled node, and the requested location in the same confirmed
+datum, on/within strictly half the 0.025° grid cell in each axis. Ties and
+unknown datum fail normal qualification; use reference-only where unresolved.
+
+These result dataclasses carry receipt, original inputs, context/location,
+review date, freshness policy and `status` (plus MAR `warnings`).
+For a project-local JSON evidence file serialize `dataclasses.asdict(result)`
+with the result's explicit status/warnings and date ISO strings, sorted keys,
+`allow_nan=False`, exclusive creation, and SHA-256 of written bytes; no local
+paths or private manifest in public Git. Preserve raw files separately.
+Interpretation of source/version and adoption remain distinct from QA.
+Do not add climate uplift, ARF, or produce regional-method discharges from
+these historical input helpers.
+
+[Legacy/MAR replay](../../tests/fixtures/rainfall-inputs/README.md#legacy-and-mar-replay)
+demonstrates the published Bathurst coefficient example, the BoM public
+station statistic and actual pinned Ryan raster/catchment APIs on a synthetic
+fractionally covered grid. Real WA climatology and archival captures need
+authorisation, retention and comparison with the source. Neither is deemed
+acquired or engineering-qualified by this checkpoint.

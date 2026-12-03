@@ -11,7 +11,7 @@
   This is a transcription, not an original location response; retrieval time
   and datum unconfirmed, so reference-only. Tolerance 1e-12 mm for floating
   representation of arithmetic using the already rounded published number.
-  Do not implement the polynomial or extrapolate it.
+  The later [legacy replay](#legacy-and-mar-replay) separately evaluates the published coefficients within their valid duration range; never extrapolate them.
 - `reference-manifest.json`: output of the optional native replay below, with
   source, actual recorded retrieval date and sampling caveat, input file
   SHA-256, selected events and normalized results. Only this small derived
@@ -128,3 +128,38 @@ The source dates, region identities, assumptions and units in the script/report
 distinguish these independent inputs rather than claiming one site snapshot.
 ARR data © Commonwealth of Australia (Geoscience Australia), CC BY 4.0;
 see [attribution](https://data.arr-software.org/about).
+
+## Legacy and MAR replay
+
+`legacy-climatology-reference.json` contains small numerical transcriptions
+from official BoM help and public station statistics, reviewed 3 December
+2026. SHA-256 `cc85249cca65dfaba3afe6c856ef470c341a4585ffac5a6f7bf646a795cfd0ca`.
+No native source response, acquisition date or datum asserted; both are
+reference-only. The source URLs and meanings are in the fixture. Published
+annual station mean for station 012046 (available record 1898–2020) is
+236.4 mm: twelve rounded monthly displays sum to 236.5 mm, so **retain
+the Annual statistic**, not reconstructed rounded sum. 116 is the
+equivalent record length, not 116 complete calendar years. Another capture
+may show different statistics; do not silently refresh fixture values.
+The Bathurst public coefficient table gives 181.908588514 mm/h at 6 min
+100-year ARI (182 mm/h rounded). Compare the published nine-decimal
+figure within half of its final digit, not a fitted tolerance.
+
+```bash
+python tests/fixtures/rainfall-inputs/replay_legacy_climatology.py
+```
+
+Run with the approved Ryan Tools pin `575409ad2a3f0be69ebdd052b54b8fd4aeec2480`,
+Rasterio, Fiona, NumPy, Shapely and PyProj; actual GIS code, not mocked
+calls. Script creates temporary synthetic GeoTIFF and GeoPackage only.
+The north row of two 0.05° cells has MAR 100 and 400 mm/year, south row
+NoData. Polygon covers the first north cell and exactly half the second;
+same latitude band means independent physical weight ratio 2:1 and
+analytic 200 mm/year. Check mean to 1e-6 mm/year (numerical error);
+actual area closure within upstream 1e-6 relative tolerance.
+Negative probes: intersected NoData, partial extent, mismatched CRS,
+packed scale and inconsistent embedded units must reject. Raw and
+geometry hashes built from each temporary file; no binary fixture or
+nondeterministic GeoPackage hash committed. Run normally, not `-O`.
+The test demonstrates raster intake/geometry weighting, not independent
+comparison against a real WA AGCD/SILO grid or GRASS delineation.
