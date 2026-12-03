@@ -5,7 +5,7 @@
 ## Files
 
 - [Excel register](project_improvement_register.xlsx): filterable opportunities, routing overview, and backlog crosswalk.
-- [Canonical register CSV](register.csv): stable task IDs, existing capability, implementation action, acceptance gate, project benefit, priority, effort, owner, status, duplicate-work disposition, and linked sources.
+- [Canonical register CSV](register.csv): stable task IDs, existing capability, implementation action, acceptance gate, project benefit, priority, effort, owner, status, duplicate-work disposition, linked sources, and task-specific suggested next steps.
 - [Backlog crosswalk CSV](backlog-crosswalk.csv): maps the 19 proposals in [the incubation backlog](../backlog.md) to register IDs and explains overlap.
 
 ## Review findings
@@ -36,7 +36,7 @@
 ## Maintenance and promotion
 
 1. Review both repositories' current main heads, merged changes, open issues and PRs, current programme/work records and relevant resource inventories. Record the verified source commit and review date. Read actual implementations when the duplicate decision depends on functionality rather than names.
-2. Preserve task IDs, human-set owners/statuses and priorities unless authorised to change them. Reassess work route and overlap evidence. Prefer adding a new distinct scoped opportunity or linking an existing one over opening duplicate work. Record meaningful changes in the register; use GitHub issues/PRs rather than this planning register for actual assignment and live delivery tracking.
+2. Preserve task IDs, human-set owners/statuses and priorities unless authorised to change them. Reassess work route and overlap evidence. Update Suggested next steps with the immediate practical action, blocker or coordination decision for every task; keep it distinct from Implementation action and do not treat it as an assignment. Prefer adding a new distinct scoped opportunity or linking an existing one over opening duplicate work. Record meaningful changes in the register; use GitHub issues/PRs rather than this planning register for actual assignment and live delivery tracking.
 3. Keep `register.csv` canonical, `backlog-crosswalk.csv` reconciled, and regenerate the Excel view. Verify row counts, unique IDs, references, crosswalk coverage and workbook formulas/filters. Changes to the register do not authorise development or release.
 4. New standalone tools and review/template improvements should start in improvement-opportunities where practical, following [development and promotion](../development.md) and [parallel development](../parallel-development.md). Before implementing check actual maintained PyRORB/PyTUFLOW, ryan-tools and relevant packages and licences; confirm the gap and obtain explicit assignment. Do not duplicate active upstream work. Native acceptance, independent engineering review, actual source PR merge and linked target PR/owner approval precede promotion. Non-Python assets may transfer to the appropriate resource repository or office distribution rather than ryan-tools itself.
 5. Keep public contents restricted to non-confidential source evidence and synthetic/approved examples. Never include private project data, credentials or proprietary material. Use a scoped register-maintenance PR; do not automatically merge into main.
