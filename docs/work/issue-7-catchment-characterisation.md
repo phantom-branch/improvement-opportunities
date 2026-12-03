@@ -29,9 +29,11 @@ Ryan Tools uses Sustainable Use License v1.0 (internal business or personal/nonc
 
 Read [README](../tools/catchment-characterisation/README.md) for input contract, detailed method, artefacts, QA and native acceptance. References: Ryan Tools pinned source paths above, [GRASS 8.5 r.watershed](https://grass.osgeo.org/grass-stable/manuals/r.watershed.html), [r.water.outlet](https://grass.osgeo.org/grass-stable/manuals/r.water.outlet.html), [r.accumulate](https://grass.osgeo.org/grass-stable/manuals/addons/r.accumulate.html), [Ladson (2017) EAS derivation](https://tonyladson.wordpress.com/2017/03/04/on-the-calculation-of-equal-area-slope/) including NZ 1980 equal-area diagram and McDermott & Pilgrim 1982. Use planar projected metre geometry and raw elevations all in common documented vertical datum; signed integral above outlet datum (not minimum). Actual D8 longest path is a **proxy candidate** for method-specific mainstream, not a claim that grid-centre path equals mapped channel to divide. No unreviewed extrapolation or automatic repair. See [oracle derivations](../../tests/fixtures/catchment-characterisation/README.md).
 
-## Validation report — 2026-12-03
+## Initial validation report — 2026-12-03
 
-Actual local environment Linux; Python 3.12.16 portable + Rasterio 1.5.2 (GDAL 3.12.2), NumPy 2.5.5, Shapely 2.2.0, Fiona 1.10.1, pyproj 3.8.0 (PROJ 9.8.1). QGIS 3.40.6-Bratislava on system Python 3.13.5 (system GDAL 3.10.3). No GRASS executable, no QGIS MCP access, no approved representative project dataset. Tests used synthetic-only data. Raw synthetic derived runs remain local, reproducible using generator, not committed as generated binary assets.
+Historical initial results; the actual native GRASS and public-terrain regression below supersedes the initial GRASS hold.
+
+Initial run environment Linux; Python 3.12.16 portable + Rasterio 1.5.2 (GDAL 3.12.2), NumPy 2.5.5, Shapely 2.2.0, Fiona 1.10.1, pyproj 3.8.0 (PROJ 9.8.1). QGIS 3.40.6-Bratislava on system Python 3.13.5 (system GDAL 3.10.3). No GRASS executable, no QGIS MCP access, no approved representative project dataset. Tests used synthetic-only data. Raw synthetic derived runs remain local, reproducible using generator, not committed as generated binary assets.
 
 ### Portable suite
 
@@ -95,8 +97,60 @@ PYTHONPATH="$(realpath local/pr5-checkout/src)" python -m improvement_opportunit
 
 Here `review/pr5` resolves to fork head cf0d2c33. Exact header accepted, export two rows (0.0006 / 0.0004 km², 0.0482842712474619 / 0.0282842712474619 km, 89.94949366116653 / 70.71067811865476 m/km). No region fabricated. Actual consumer produced 36 event rows: 24 UNSUITABLE_REGION and 12 RFFE_NOT_IMPORTED, 2 offline RFFE request rows. No network request, no hydrological flow estimate or service result. Verify data mapping again on integrated #5 changes. No production licence/engineering acceptance inferred.
 
-## Completion, acceptance and promotion
+## Initial completion, acceptance and promotion
 
 - Assigned portable implementation/qualification and synthetic native-component validation completed. README, methodology, standard input, provenance, test and exact consumer handoff delivered. Direct runtime dependency on approved pinned Ryan checkout and native GIS tools remains. Current native scripts are local optional entry points (not shipped as portable wheel); future API integration belongs with Ryan.
 - Outstanding: actual full DEM→GRASS routing on approved native setup, QGIS MCP use, authorised representative downstream/upstream project comparison/independent GIS results and any approved mixed-CRS work, large-area performance, reviewer acceptance of inferred path as mainstream, regional applicability, Python 3.11 hosted CI. Native acceptance steps are explicit in README. Hold production/review-signoff until completed; no merge or promote without Ryan's explicit approval.
 - Owner/local Codex: execute the native acceptance with authorised data and preserve command evidence; compare actual geometry/routing and method-appropriate mainstream; inspect source licences. Reconcile Ryan PRs #382/#376/#384 after their actual merges and rerun affected checks before updating pin. Review with Ryan; then integrate #5 schema and eventual native promotion as separately reviewed issue-linked PR. Keep #7 open.
+
+
+## Native follow-up — 2026-12-03
+
+**Actual execution:** Linux native GRASS GIS 8.4.1, QGIS 3.40.6-Bratislava (system GDAL 3.10.3), Ryan Tools unchanged at `575409ad2a3f0be69ebdd052b54b8fd4aeec2480`. QGIS MCP and representative authorised project data were still unavailable. The GRASS executable was initially missing; fetched the [official Debian trixie grass-core 8.4.1-1 amd64 package](https://deb.debian.org/debian/pool/main/g/grass/grass-core_8.4.1-1_amd64.deb) (SHA-256 `2803fb8d2fd3e66f921e269275be4955c0c7d55e4c5a9addb69d9436f9bb53b4`, matched Debian repository Packages metadata), extracted with `dpkg-deb -x` to an isolated ignored folder, invoked through a local wrapper setting GISBASE to the extracted usr/lib/grass84, GRASS_PYTHON to /usr/bin/python3, and LD_LIBRARY_PATH to GISBASE/lib. No system installation or binary redistribution. `grass --version` and actual GRASS commands succeeded. The README describes replay with an independently supplied approved executable.
+
+### Actual native synthetic DEM routing — pass
+
+`live_grass_replay.py` generates a 61×61, 10 m grid nested valley, once with no conditioning, once with a deliberately lowered pit and one coarse 20 m DEM fallback cell within the downstream basin. Ryan's existing `process_terrain` invokes actual GRASS `r.watershed -s` (and `r.fill.dir` for filled variant). No precomputed directions, no substituted mock. Each result compared against independent per-outlet `r.water.outlet` using a copy of the generated mapset; rasterised polygons match exactly (XOR zero). Exhaustive traversal of every contributing cell on the same D8 grid confirms the reported route is one of the actual longest routes to each outlet. QGIS providers independently verify persisted area, length, centroid, nested overlap, raw profile samples and signed EAS; the QGIS check is bound to the oracle and manifest hashes.
+
+| Case / outlet | Cells | Full area m² | Longest m | EAS m/m | Profile samples | Mask XOR |
+|---|---:|---:|---:|---:|---:|---:|
+| Clean DOWN | 916 | 91,600 | 396.984848098 | 0.207206552625 | 32 | 0 |
+| Clean UP | 287 | 28,700 | 222.132034356 | 0.255700376550 | 17 | 0 |
+| Filled DOWN | 916 | 91,600 | 396.984848098 | 0.205302962723 | 32 | 0 |
+| Filled UP | 287 | 28,700 | 222.132034356 | 0.255700376550 | 17 | 0 |
+
+Two equal-length longest paths were found for each synthetic outlet; selected path belongs to the tie set. Nested intersection exactly 28,700 m². Filled DOWN had maximum conditioning change 13.5 m, one rank-2 cell within contributing area and warning flags for mixed seam, downstream-rise/depression and conditioned routing vs raw profile. Raw DEM sampled, not conditioned elevations; EAS is therefore correctly different. First fixture attempt placed the fallback hole outside the verified basin; the test correctly failed its rank-2 contributing-area assertion. Hole relocated inside the independently verified basin, same assertion rerun and passed. No production algorithm altered to pass.
+
+New `synthetic_data` manifest/config flag distinguishes invented terrain from public/project terrain even when GRASS was actually run. Default exporter blocks invented terrain; explicit test-only opt-in required and regional applicability forbidden. Actual unmerged PR #5 head cf0d2c33 accepted two live-routing synthetic rows after test-only opt-in (36 event rows: 24 UNSUITABLE_REGION, 12 RFFE_NOT_IMPORTED; two offline RFFE request rows). No live requests or estimates. Precomputed 12-case contract regression still passes.
+
+### Actual public-terrain reference and sensitivity — pass computationally, review sensitivity
+
+**Source / attribution:** © Commonwealth of Australia (Geoscience Australia), *DEM SRTM 1 Second 2024* [service metadata](https://services.ga.gov.au/gis/rest/services/DEM_SRTM_1Second_2024/MapServer/info/iteminfo), [public service](https://services.ga.gov.au/gis/rest/services/DEM_SRTM_1Second_2024/MapServer), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Source DEM vertical datum EGM96 (not AHD), per GA 1-second SRTM-derived DEM User Guide v1.0.4. Accessed 2026-12-03. Public bare-earth elevations transformed horizontally and resampled; results are derived QA measurements, not GA hydrology products. Neither source nor derived raster binaries committed.
+
+Exact WCS 1.0.0 coverage 1 request (public Pilbara subset; no project coordinate disclosure), and preparation used system GDAL 3.10.3:
+
+```bash
+curl --fail --location 'https://services.ga.gov.au/gis/services/DEM_SRTM_1Second_2024/MapServer/WCSServer?service=WCS&version=1.0.0&request=GetCoverage&coverage=1&CRS=EPSG:4326&BBOX=118.0,-22.5,118.15,-22.35&WIDTH=540&HEIGHT=540&FORMAT=GeoTIFF' -o ga-srtm.tif
+gdalwarp -s_srs EPSG:4326 -t_srs EPSG:32750 -novshift -tr 30 30 -tap -r bilinear -dstnodata -9999 -co COMPRESS=DEFLATE ga-srtm.tif ga-srtm-utm50.tif
+sha256sum ga-srtm.tif ga-srtm-utm50.tif
+```
+
+- Downloaded 540×540 Float32, 291,600 finite cells, 666–1213 m, SHA-256 `7393226cd61d86014e488d32174584e3a2542fc514db35c9e88de48b17b00ac1`.
+- Prepared 557 rows × 519 columns, 30 m EPSG:32750 (WGS 84 / UTM zone 50S), SHA-256 `3117511f87451327ce6a3819539e68cca51d7d5e822f07ab5975aedb09198b43`. Horizontal-only reprojection; no vertical shift, EGM96 retained. Native pipeline consumes one already-normalised DEM, not mixed-CRS qualification. WCS is live; a different hash is **not** an exact reproduction. Script checks prepared hash before use.
+- Deliberately selected reporting-like QA points from exploratory public DEM routing: downstream accumulation 2,000–5,000 and at least 80-cell margins, nearest grid centre with deterministic tie; upstream trace chosen using largest-accumulation predecessor until ≤ half. DOWN (610425,7520295), UP (609675,7519305), metres EPSG:32750. Not surveyed, gauged, prescribed or customer project points. Both resolutions use these same originals. 30 m baseline zero snap, 60 m variant maximum 45 m, actual shift 21.2132 m per point. Both unconditioned; no review handoff filled for real reference.
+- Executed `public_reference_replay.py` and QGIS native readback for both cases as given in README. Independent GRASS masks exactly equal polygon masks; brute longest paths unique at both resolutions and confirmed by QGIS. UP wholly nested in DOWN. 30 m profiles both flag adverse segments; 60 m flags outlet snapping. All retain inferred-mainstream and nested full-area warnings.
+
+| Grid / outlet | Cells | Full area km² | Longest m | EAS m/m | Samples | Mask XOR |
+|---|---:|---:|---:|---:|---:|---:|
+| 30 m DOWN | 2,386 | 2.1474 | 3356.467529817 | 0.044835852504 | 93 | 0 |
+| 30 m UP | 1,008 | 0.9072 | 1540.660171780 | 0.143111364356 | 42 | 0 |
+| 60 m DOWN | 618 | 2.2248 | 2957.056274848 | 0.054451279894 | 42 | 0 |
+| 60 m UP | 302 | 1.0872 | 1498.233764909 | 0.145721094794 | 21 | 0 |
+
+60 m vs 30 m combined **grid and snapping sensitivity** (cannot isolate the effects): DOWN area +3.60%, length −11.90%, EAS +21.45%; UP area +19.84%, length −2.75%, EAS +1.82%. Material; do not infer interchangeability of resolutions or accept a coarse grid on this basis. Native computational agreement on the same D8 grid is not independent physical truth, nor validation of method mainstream or regional applicability. This single open terrain example is not representative large-area/client acceptance.
+
+### Updated status and evidence
+
+Final portable test suite 36 tests, including two additional synthetic marker cases. See original test commands above. Four actual DEM-to-GRASS/QGIS cases completed, plus original 12 precomputed component/contract cases. Replay scripts save full QA command logs and oracle/QGIS receipts in local outputs; the numerical results above are recorded independently of disposable local folders. No confidential inputs, generated raster/mapsets, GRASS binaries or actual project files uploaded. See README §6 for exact replay and §7 for remaining project acceptance.
+
+**Outstanding gates:** actual local QGIS MCP/project execution and hydrologist/manual delineation against authorised representative field data including an approved seam, culvert snap, large-area extent/performance, and method-specific mainstream acceptance. Approved mixed CRS/vertical harmonisation, PR #5 integration on eventual merged versions, native Windows environment and hosted CI still need verification. No production approval, merge, promotion or issue closure; Ryan's approval is required.

@@ -167,6 +167,9 @@ def verified_files(run: Path) -> tuple[str, set[str], bool]:
     routing = manifest.get("routing")
     if routing not in ("synthetic_precomputed", "GRASS r.watershed -s"):
         raise ValueError("Unsupported routing provenance")
+    synthetic_data = manifest.get("synthetic_data", False)
+    if not isinstance(synthetic_data, bool):
+        raise ValueError("Invalid synthetic_data marker")
     files = manifest.get("files")
     if not isinstance(files, dict):
         raise ValueError("Manifest requires output hashes")
@@ -191,7 +194,7 @@ def verified_files(run: Path) -> tuple[str, set[str], bool]:
         <= validated
     ):
         raise ValueError("Missing required run artefacts")
-    return manifest_hash, validated, routing == "synthetic_precomputed"
+    return manifest_hash, validated, synthetic_data or routing == "synthetic_precomputed"
 
 
 def export_reviewed(run: Path, review: Path, output: Path, *, allow_synthetic: bool = False) -> int:

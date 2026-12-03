@@ -224,6 +224,8 @@ def save_layer(path, layer, geometry_type, items, crs):
 def run(config_path: Path, output: Path, fixture_routing: bool = False) -> None:
     config_hash = sha256(config_path)
     config = json.loads(config_path.read_text(encoding="utf-8"))
+    synthetic_data = config.get("synthetic_data", False)
+    require(type(synthetic_data) is bool, "synthetic_data must be boolean")
     base = config_path.absolute().parent
     crs = metre_crs(config["analysis_crs"])
     source_crs = pyproj.CRS.from_user_input(config["outlet_crs"])
@@ -452,6 +454,7 @@ def run(config_path: Path, output: Path, fixture_routing: bool = False) -> None:
     manifest = {
         "schema": "issue7-catchment-run-v1",
         "routing": "synthetic_precomputed" if fixture_routing else "GRASS r.watershed -s",
+        "synthetic_data": fixture_routing or synthetic_data,
         "ryan_main_expected": PIN,
         "bridge_sha256": sha256(Path(__file__)),
         "config": config,

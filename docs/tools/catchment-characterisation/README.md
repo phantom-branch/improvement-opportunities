@@ -15,7 +15,7 @@ SYNTH_A,500045,7600035
 
 Coordinates are x=easting/lon and y=northing/lat in the declared `outlet_crs`. ID must be 1–80 safe ASCII alphanumerics, underscore, period, hyphen, start alphanumeric, not end in a period, unique case-insensitively, not a Windows device name.
 
-The config is a JSON file; paths relative to the JSON folder or absolute local paths are accepted. Example (invented filenames/coordinates, replace all provenance placeholders in an authorised project):
+The config is a JSON file; paths relative to the JSON folder or absolute local paths are accepted. Set optional boolean `synthetic_data: true` for every synthetic terrain/outlet experiment, including genuine GRASS routing on invented terrain. It defaults to false for actual data; fixture-routing always marks data synthetic regardless of this setting. Example (invented filenames/coordinates, replace all provenance placeholders in an authorised project):
 
 ```json
 {
@@ -87,7 +87,7 @@ A reviewer must inspect source metadata, edge/NoData, resolution sensitivity, DE
 python -m improvement_opportunities.catchment_characterisation --run C:\local\project\catchment_run_01 --review C:\local\project\reviewed.csv --output C:\local\project\catchments_reviewed.csv
 ```
 
-Exact 18-column PR #5 header; area_m2/1e6→area_km2, length_m/1000→mainstream_length_km, eas_m_per_m×1000→eas_m_per_km, EPSG:4326 fields, `equal_area_mainstream` only after explicit reviewer attestation, geometry/slope locators contain run hash and reviewer evidence. Rainfall fields blank. Exporter verifies artefact hashes, profile metrics/units and reviewed IDs, refuses stale review, blocked status, malformed coordinates, nonpositive EAS or missing artefacts and existing output. Hashes protect accidental changes, not intentional forgery; retain run and review together. Synthetic routes require explicit `--allow-synthetic` for testing only and cannot declare regional applicability. If downstream PR #5 is run on synthetic records, never submit its RFFE request to a live service.
+Exact 18-column PR #5 header; area_m2/1e6→area_km2, length_m/1000→mainstream_length_km, eas_m_per_m×1000→eas_m_per_km, EPSG:4326 fields, `equal_area_mainstream` only after explicit reviewer attestation, geometry/slope locators contain run hash and reviewer evidence. Rainfall fields blank. Exporter verifies artefact hashes, profile metrics/units and reviewed IDs, refuses stale review, blocked status, malformed coordinates, nonpositive EAS or missing artefacts and existing output. Hashes protect accidental changes, not intentional forgery; retain run and review together. Synthetic data (whether real GRASS-derived or precomputed directions) require explicit `--allow-synthetic` for testing only and cannot declare regional applicability. If downstream PR #5 is run on synthetic records, never submit its RFFE request to a live service.
 
 ## 5. Synthetic component replay
 
@@ -101,9 +101,30 @@ QT_QPA_PLATFORM=offscreen /usr/bin/python3 docs/tools/catchment-characterisation
 
 On Windows use QGIS's configured Python environment and prefix, not the portable venv. Readback script is a Linux headless example; QGIS desktop equivalent: open the listed layers, measure Cartesian projected area and length, centroid coordinates, inspect endpoints, sample raster at each path vertex and compare fixture oracle. This validates native QGIS/GDAL reading of persisted artifacts and profile/geometry measurements; **not** QGIS MCP, real GRASS routing or real-project acceptance.
 
-## 6. Explicit local QGIS MCP/GRASS acceptance gate (outstanding)
+## 6. Genuine native routing regression (executed)
 
-1. Record exact approved Ryan commit, GIS and GRASS version and environment, project CRS, layer data sources/rights, resolution, extent, coverage, datums and original input hashes. Run synthetic replay and screenshot or export QGIS read-back evidence. Confirm QGIS loaded actual saved layers, not an old layer copy. For mixed CRS hold until #384 reviewed or documented pre-normalisation.
+In addition to the enumerated-D8 fixture above, actual GRASS GIS 8.4.1 and QGIS 3.40.6 were exercised on a generated nested valley (clean and depression-filled/fallback variants) and on a public Geoscience Australia DEM (30 m and 60 m). These are regression checks, **not project acceptance**. See the [native follow-up report](../../work/issue-7-catchment-characterisation.md#native-follow-up--2026-12-03) for source attribution, reproducible public raster preparation, expected results and limitations.
+
+Use the same native venv and pinned checkout, with the absolute path to an approved working GRASS executable (review version before running). Example Linux commands in new output folders:
+
+```bash
+export PYTHONPATH="/approved/ryan-tools:$PWD/src"
+GRASS=/approved/bin/grass
+python docs/tools/catchment-characterisation/live_grass_replay.py --ryan-checkout /approved/ryan-tools --grass "$GRASS" --output local/live_01
+for case in clean filled; do
+  QT_QPA_PLATFORM=offscreen /usr/bin/python3 docs/tools/catchment-characterisation/qgis_readback.py "local/live_01/$case/run" --grass-oracle "local/live_01/$case/qa/oracle.json"
+done
+python docs/tools/catchment-characterisation/public_reference_replay.py --prepared-dem /approved/public/ga-srtm-utm50.tif --ryan-checkout /approved/ryan-tools --grass "$GRASS" --output local/public_01
+for case in 30m 60m; do
+  QT_QPA_PLATFORM=offscreen /usr/bin/python3 docs/tools/catchment-characterisation/qgis_readback.py "local/public_01/$case/run" --grass-oracle "local/public_01/$case/qa/oracle.json"
+done
+```
+
+The replay scripts call existing native routing (no fixture-routing option), compare each basin against independent GRASS `r.water.outlet` from a copied mapset, exhaustively verify the longest route on the small fixture graph, independently integrate raw profile elevations, and write command logs and oracle receipts under each case's `qa/`. QGIS readback independently checks actual persisted geometry/profile and binds its verification to the run manifest through the oracle. The public replay requires the exact prepared fixture SHA-256; changed upstream imagery or a different GDAL encoding is not an exact replay. Use the standard native acceptance procedure for other terrain and set independent tolerances there. Exhaustive path checking here is an independent **small-fixture test oracle**, not a new production delineation algorithm.
+
+## 7. Explicit local QGIS MCP/GRASS acceptance gate (project acceptance outstanding)
+
+1. Record exact approved Ryan commit, GIS and GRASS version and environment, project CRS, layer data sources/rights, resolution, extent, coverage, datums and original input hashes. Run synthetic component and genuine GRASS replay and screenshot or export QGIS read-back evidence. Confirm QGIS loaded actual saved layers, not an old layer copy. For mixed CRS hold until #384 reviewed or documented pre-normalisation.
 2. Select one authorised representative outlet (also one nested pair, mixed-resolution seam and a snap-sensitive culvert if available); record independent expected drainage direction, drainage divide and mainstream from hydrologist/manual delineation or survey. Use a broad analysis extent, not hydraulic footprint. Run **without** `--fixture-routing` and with real GRASS installed; retain command/version, outputs, stderr/stdout and timing. If GRASS absent or fails, stop; never invent directions. If using QGIS MCP, ask it to load these file outputs in an isolated project/temporary layer group, not overwrite existing project.
 3. Independently delineate *one outlet at a time* with installed GRASS [r.water.outlet manual](https://grass.osgeo.org/grass-stable/manuals/r.water.outlet.html) on exactly the saved D8 map/grid. In a **copy** of the generated mapset, e.g. `grass <copied-mapset> --exec r.water.outlet input=d8_direction output=qa_basin coordinates=E,N`, then `r.out.gdal input=qa_basin output=<new-qa.tif> format=GTiff` through the same GRASS invocation. Check exact cell mask XOR zero after rasterising full catchment on the very same grid, predicted count × cell area, polygon area and independent QGIS centroid; export QA overlay. Do not use stream threshold basins or incremental multi-outlet output as a substitute.
 4. Independently check maximum connected length using approved installed GRASS [r.accumulate add-on](https://grass.osgeo.org/grass-stable/manuals/addons/r.accumulate.html), once per outlet (its multi-outlet default segments paths at upstream outlets). Example in copied mapset: `r.accumulate direction=d8_direction format=45degree coordinates=E,N longest_flow_path=qa_lfp`; verify installed version/options before execution. Do not install an unapproved add-on; if absent independently trace and measure every competing connected headwater path in the identical D8 grid; retain evidence. Compare cell-centre path, endpoint, and length within 1e-7 m absolute or 1e-9 relative on identical geometry (different tied paths can have same length; compare each profile and record tie). Assess whether D8 inferred path is the method's actual mainstream; if unrepresentative block, not automatic approximation.

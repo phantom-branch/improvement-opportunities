@@ -75,13 +75,14 @@ def test_id_collision() -> None:
         index_rows([{"catchment_id": "Test"}, {"catchment_id": "test"}])
 
 
-def seal(run: Path, *, synthetic: bool = False) -> None:
+def seal(run: Path, *, synthetic: bool = False, live_synthetic: bool = False) -> None:
     paths = sorted(p for p in run.rglob("*") if p.is_file() and p.name != "manifest.json")
     (run / "manifest.json").write_text(
         json.dumps(
             {
                 "schema": "issue7-catchment-run-v1",
                 "routing": "synthetic_precomputed" if synthetic else "GRASS r.watershed -s",
+                "synthetic_data": synthetic or live_synthetic,
                 "files": {p.relative_to(run).as_posix(): sha256(p) for p in paths},
             }
         ),
@@ -207,12 +208,22 @@ def test_hash_tamper(tmp_path: Path) -> None:
         export_reviewed(run, review, output)
 
 
-def test_synthetic_requires_opt_in(tmp_path: Path) -> None:
+@pytest.mark.parametrize("live_synthetic", [False, True])
+def test_synthetic_requires_opt_in(tmp_path: Path, live_synthetic: bool) -> None:
     run, review, output = (tmp_path / n for n in ("run", "review.csv", "out.csv"))
     base_run(run)
-    seal(run, synthetic=True)
+    seal(run, synthetic=not live_synthetic, live_synthetic=live_synthetic)
     review_row(run, review)
     with pytest.raises(ValueError, match="Synthetic"):
         export_reviewed(run, review, output)
     export_reviewed(run, review, output, allow_synthetic=True)
     assert read_table(output, HANDOFF_FIELDS)[0]["geometry_source"].startswith("SYNTHETIC OFFLINE TEST")
+
+
+def test_live_synthetic_cannot_claim_applicability(tmp_path: Path) -> None:
+    run, review, output = (tmp_path / n for n in ("run", "review.csv", "out.csv"))
+    base_run(run)
+    seal(run, live_synthetic=True)
+    review_row(run, review, region="pilbara_typical", region_evidence="Invented")
+    with pytest.raises(ValueError, match="Synthetic test cannot establish regional applicability"):
+        export_reviewed(run, review, output, allow_synthetic=True)
