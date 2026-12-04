@@ -71,14 +71,15 @@ Q in m³/s. Replay method for a single independent input (Python 3.12.16 stdlib;
 
 ```python
 from decimal import Decimal as D, localcontext
+
 with localcontext() as ctx:
     ctx.prec = 38
     a, l, s = D("2"), D("2.5"), D("8")
-    z = l*l/a
-    h = max(z, 1/z)
-    x = a*s.sqrt()
-    q20 = D("1.45") * (D(".85")*x.ln() - D(".33")*h.ln()).exp()
-    q20_no_slope = D("3.53") * (D(".73")*a.ln() - D(".27")*h.ln()).exp()
+    z = l * l / a
+    h = max(z, 1 / z)
+    x = a * s.sqrt()
+    q20 = D("1.45") * (D(".85") * x.ln() - D(".33") * h.ln()).exp()
+    q20_no_slope = D("3.53") * (D(".73") * a.ln() - D(".27") * h.ln()).exp()
     print(q20, q20_no_slope)
 ```
 
