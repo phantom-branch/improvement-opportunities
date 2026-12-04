@@ -1,0 +1,5 @@
+# Synthetic ARR1987 qualification fixture
+
+The two requests in `synthetic_requests.json` are wholly invented; no coordinates, project values, actual historical IFD, client identifiers or source/approval documents. The first is numerically inside the printed Pilbara IFM sample and growth-factor table but must still yield METHOD_BLOCKED. The second is a cross-region, incomplete Eastern Goldfields PRM request for unsupported 100-year ARI with a modern IFD tag: expect UNSUPPORTED_EVENT plus region, physical, missing input, applicability and rainfall findings and method hold. Both flows and annual AEP must be null. Never submit either to a live hydrology service.
+
+Reproduce with the command in [runbook](../../../docs/tools/arr1987.md). Exact same input bytes must produce identical JSON in a new file. The two published arithmetic reference tests are separate from these synthetic reviews; see source provenance, independent values and tolerance in [work record](../../../docs/work/issue-22-arr1987.md).
